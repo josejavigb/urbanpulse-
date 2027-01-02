@@ -30,6 +30,31 @@ Detalle de las acreditaciones, integridad, límites y correcciones del validador
 con enlace a las recogidas anteriores.
 El paquete original permanece privado e intacto; un éxito parcial no cierra F4.
 
+Recorrido pendiente preparado en la [guía visual Windows](../015-validacion-integrada-automatica/validacion-visual-windows.md):
+dos reportes nuevos, unión por el contrato existente y separación, adjuntos y
+contexto histórico, móvil y panel. No se registra como ejecutado. #451 todavía
+no integrada aporta la pantalla de unión de bandeja, no el endpoint ya disponible.
+La suma del gráfico por distritos puede superar el total: una incidencia con
+varios distritos se cuenta una vez en cada uno; no es un duplicado de reporte.
+
+## Comprobación documental del02/01/2027
+
+- #455 tiene CI completa verde en3f69799d; falta revisión del código de diagnóstico.
+  No se declara resuelto AEMET ni se activa otra imagen antes de esa revisión.
+- #441/#450 y #449 siguen en revisión. #435 tiene aprobación; no se ejecutan nuevas
+  cargas ni se modifican herramientas/referencia de la campaña ya completada.
+- C4, ADR0017/0029/0034, OpenAPI y configuración remota son parte de la entrega
+  implantada. Esta revisión documental no cambia contratos ni regenera snapshots.
+  En AWS se deben contrastar con el SHA realmente desplegado antes de acreditarlos.
+- Q7 distingue fallos inyectados en tests de proveedores de caídas reales de los
+  procesos: servicio/BD/backend acreditados en Windows; no se ha provocado una
+  caída real del proveedor. El fallo AEMET sin causa todavía no acredita ese caso.
+- RF04 sigue requiriendo la fuente oficial de callejero/portales, su licencia,
+  campos y CRS, ADR0030 de Fernando y aprobación de spec/plan011. Los barrios,
+  distritos y paradas ya importados no sustituyen un callejero normalizado.
+- La medición #389 depende de la etiqueta final y protocolo coordinados por Nacho;
+  el despliegue AWS y las capturas finales no quedan acreditados con Docker local.
+
 ## Responsabilidades que no se trasladan a P5
 
 - Javier implementa el panel/mapa y consume `IncidentDistrictsChanged`, incluyendo

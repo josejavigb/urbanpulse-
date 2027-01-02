@@ -113,6 +113,11 @@ visual puede necesitar una incidencia funcional posterior con un candidato real.
 
 ## Solo lo que sigue pendiente
 
+El recorrido humano, con unión disponible por Swagger en960f96cc, separación,
+dos tipos de fotografías, móvil y panel, está en
+[validacion-visual-windows.md](../../../docs/specs/urbancontext/015-validacion-integrada-automatica/validacion-visual-windows.md).
+No requiere actualizar herramientas ni repetir los casos automáticos acreditados.
+
 Tras acreditar BD y distritos en Windows, no repetir la batería completa.
 Los modos siguientes exigen estado/worktree previos reconocidos, mismas rutas y
 ningún servicio pendiente de recuperación; conservan informes/paquetes anteriores.

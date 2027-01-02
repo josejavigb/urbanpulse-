@@ -2,6 +2,7 @@
 
 - Automatización funcional aislada de P5 con configuración privada, entrada AEMET oculta, casos API/recuperación, reanudación conservadora e informe/archivo verificado; fuentes reales y revisión visual se acreditan por separado.
 - Comprobaciones dirigidas de diagnóstico sin autenticación y conservación de una selección manual previa, sin repetir la batería acreditada en Windows.
+- Guía visual de unión/separación, contexto y adjuntos históricos, móvil y panel sobre la versión aislada validada, con resultados manuales pendientes separados de evidencias automáticas.
 
 ### Fixed
 
