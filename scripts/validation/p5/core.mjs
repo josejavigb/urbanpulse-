@@ -5,6 +5,12 @@ import { generateJwtKeys } from '../../jwt-keys.mjs';
 export const APP_SHA='960f96cc2a275d55594d46bbb4273867a56d8da9';
 export const PROJECT='urbanpulse-p5-final';
 export function fail(code){throw new Error(code);}
+export function validationMode(values){
+ const diagnostics=!!values['diagnostics-only'],selection=values['check-selection'];
+ if(diagnostics&&selection!==undefined||(diagnostics||selection!==undefined)&&(values['without-providers']||values['without-aemet']))fail('MODE_CONFLICT');
+ if(selection!==undefined){const id=Number(selection);if(!/^[1-9]\d*$/.test(selection)||!Number.isSafeInteger(id))fail('MODE_INVALID_ID');return {kind:'selection',incidentId:id};}
+ return {kind:diagnostics?'diagnostics':'full'};
+}
 export function assertPaths(target,destination,tools){
  const inside=(root,p)=>{const r=relative(root,p);return r===''||r!=='..'&&!r.startsWith('..'+sep)&&!isAbsolute(r);};
  const t=resolve(target),d=resolve(destination),s=resolve(tools);

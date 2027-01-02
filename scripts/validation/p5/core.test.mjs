@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { cleanEnv, privateConfig, assertConfig, scan, atomic, reconcile, assertPaths } from './core.mjs';
+import { cleanEnv, privateConfig, assertConfig, scan, atomic, reconcile, assertPaths, validationMode } from './core.mjs';
+test('modos de comprobación dirigida rechazan ambigüedad e ids inválidos',()=>{
+ assert.deepEqual(validationMode({}),{kind:'full'});
+ assert.deepEqual(validationMode({'diagnostics-only':true}),{kind:'diagnostics'});
+ assert.deepEqual(validationMode({'check-selection':'4'}),{kind:'selection',incidentId:4});
+ for(const id of ['0','-1','1.5','abc','9007199254740992'])assert.throws(()=>validationMode({'check-selection':id}),/MODE_/);
+ assert.throws(()=>validationMode({'diagnostics-only':true,'check-selection':'4'}),/MODE_/);
+});
 test('regression: rutas de evidencias Exp2 nunca son destino',{tag:'regression'},()=>{
  assert.throws(()=>assertPaths('/tmp/own','E:/UrbanPulse-exp2-v021-auto-attempt3','/tmp/tools'),/ISOLATION/);
  assert.throws(()=>assertPaths('/tmp/own','/tmp/own/data','/tmp/tools'),/ISOLATION/);

@@ -4,19 +4,21 @@ import { fileURLToPath } from 'node:url';
 import { resolve, join, dirname } from 'node:path';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, openSync, closeSync, unlinkSync, readdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { APP_SHA, PROJECT, privateConfig, atomic, fail, hash, assertPaths } from './core.mjs';
+import { APP_SHA, PROJECT, privateConfig, atomic, fail, hash, assertPaths, validationMode } from './core.mjs';
 import { Runtime } from './runtime.mjs';
 import { Workflow } from './workflow.mjs';
 import { seal, tree, compress } from './archive.mjs';
 const toolRoot=fileURLToPath(new URL('../../../',import.meta.url));
-const {values}=parseArgs({options:{worktree:{type:'string'},archive:{type:'string'},'without-providers':{type:'boolean'},'without-aemet':{type:'boolean'},help:{type:'boolean'}}});
-if(values.help){console.log('node scripts/validation/p5/cli.mjs [--worktree RUTA_NUEVA] [--archive E:/CARPETA] [--without-providers] [--without-aemet]');process.exit(0);}
+const {values}=parseArgs({options:{worktree:{type:'string'},archive:{type:'string'},'without-providers':{type:'boolean'},'without-aemet':{type:'boolean'},'diagnostics-only':{type:'boolean'},'check-selection':{type:'string'},help:{type:'boolean'}}});
+if(values.help){console.log('node scripts/validation/p5/cli.mjs [--worktree RUTA_NUEVA] [--archive E:/CARPETA] [--without-providers] [--without-aemet] [--diagnostics-only | --check-selection ID_EXISTENTE]');process.exit(0);}
 const controller=new AbortController();process.once('SIGINT',()=>controller.abort());
 const target=resolve(values.worktree??join(toolRoot,'..','urbanpulse-p5-final-auto'));
 const destination=resolve(values.archive??(process.platform==='win32'?'E:/UrbanPulse-p5-validacion-auto':join(toolRoot,'data/p5-validation-evidence')));
-const runtime=new Runtime(target,{signal:controller.signal});let state,file,workflow,release;
+const runtime=new Runtime(target,{signal:controller.signal});let state,file,workflow,release,mode;
 try{
+ mode=validationMode(values);
  assertPaths(target,destination,toolRoot);
+ if(mode.kind!=='full'&&!existsSync(join(target,'data/p5-final/auto-state.json')))fail('MODE_REQUIRES_EXISTING_STATE');
  const ownerFile=join(destination,'p5-owner.json');
  if(existsSync(destination)&&readdirSync(destination).length&&!existsSync(ownerFile))fail('ARCHIVE_NOT_OWNED');
  if(process.platform==='win32'&&!/^[Ee]:[\\/]/.test(destination))fail('ARCHIVE_E_REQUIRED');
@@ -42,12 +44,18 @@ try{
    state={schema:1,id:randomUUID(),sha:APP_SHA,target,destination,createdAt:new Date().toISOString(),cases:{},incidents:{},stopped:[],proofs:{}};atomic(file,state);
  }else{
   state=JSON.parse(readFileSync(file,'utf8'));if(state.sha!==APP_SHA||state.target!==target||state.destination!==destination)fail('STATE_DRIFT');await runtime.ownership();
-  if(state.fatal){state.pastFailures=[...(state.pastFailures??[]),state.fatal];delete state.fatal;}
+  if(state.fatal&&mode.kind==='full'){state.pastFailures=[...(state.pastFailures??[]),state.fatal];delete state.fatal;}
  }
+ if(mode.kind!=='full'&&state.stopped.length)fail('MODE_REQUIRES_RECOVERY');
  mkdirSync(destination,{recursive:true});
  if(existsSync(ownerFile)){const owner=JSON.parse(readFileSync(ownerFile));if(owner.id!==state.id||owner.target!==target)fail('ARCHIVE_OWNER_DRIFT');}
  else atomic(ownerFile,{id:state.id,target});
  const out=join(destination,'work',state.id+'-'+Date.now());workflow=new Workflow(runtime,state,file,out);
+ if(mode.kind==='diagnostics'){
+  await workflow.sourceDiagnostics({network:true});
+ }else if(mode.kind==='selection'){
+  await workflow.verifySelection(mode.incidentId);
+ }else{
  await workflow.recover();
  // Pedir la única entrada personal antes del build largo; proveedores siguen apagados.
  const initialConfig=await runtime.config();
@@ -76,12 +84,13 @@ try{
  await workflow.business();
  for(const name of ['historia_visual','panel_distritos_0_1_N','ui_movil','aws'])state.cases[name]??={status:'pendiente',reason:'HUMAN_OR_DEPLOYMENT_CHECK'};
  state.cases.proveedor_caido??={status:'pendiente',reason:'NO_PROVOKED_PROVIDER_OUTAGE_USE_EXISTING_HTTP_TESTS'};
+ }
 }catch(e){
  const reason=/^[A-Z0-9_]+$/.test(e.message)?e.message:'INFRASTRUCTURE_OR_CONTRACT_FAILED';
  console.error('Detenido: '+reason);if(state){state.fatal={at:new Date().toISOString(),reason};atomic(file,state);}process.exitCode=2;
 }finally{
  if(workflow){
-  try{await workflow.recover();}catch{state.cases.limpieza={status:'fallido',reason:'OWNED_SERVICE_RECOVERY_FAILED'};process.exitCode=2;}
+  try{if(mode.kind!=='diagnostics')await workflow.recover();}catch{state.cases.limpieza={status:'fallido',reason:'OWNED_SERVICE_RECOVERY_FAILED'};process.exitCode=2;}
   try{
    for(const name of ['build','arranque','salud','observabilidad','fuentes_municipales','aemet_ingesta','alta_contexto','weather_visible_api','servicio_recuperacion','base_externa_recuperacion','reinicio_backend_pendiente','distritos_paginados','distritos_sincronizados','seleccion_conservada','historia_visual','panel_distritos_0_1_N','ui_movil','aws'])state.cases[name]??={status:'pendiente',reason:'DEPENDENCY_OR_HUMAN_CHECK'};
    state.updatedAt=new Date().toISOString();atomic(file,state);

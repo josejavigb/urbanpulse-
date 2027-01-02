@@ -100,7 +100,26 @@ export class Workflow {
    return synced?{status:'superado',scope:'copia local de la misma version; panel visual pendiente'}:{status:'pendiente',reason:'WAITING_SCHEDULED_SYNC'};
   });
  }
- async sourceDiagnostics(){
+ async verifySelection(id){
+  if(!Number.isSafeInteger(id)||id<=0)fail('MODE_INVALID_ID');
+  await this.check('seleccion_conservada',async()=>{
+   const token=await this.r.login('operador'),before=await this.context(id,token);
+   if(!before?.selectedAsset)return {status:'pendiente',reason:'NO_SELECTED_ASSET'};
+   const hash=digest(before),previous=this.s.selectionVerification;
+   if(previous&&(previous.incidentId!==id||previous.hash!==hash))fail('SELECTION_BASELINE_CHANGED');
+   this.s.selectionVerification??={incidentId:id,hash,externalId:before.selectedAsset.externalId,source:before.selectedAsset.source};this.save();
+   try{
+    await this.stop('external-data-service');
+    const during=await this.context(id,token);if(digest(during)!==hash)fail('SELECTED_PHOTO_CHANGED');
+    await this.recover();if(!await poll(async()=>((await this.r.health('external-data-service'))?.status==='UP'),{timeout:this.timeout}))fail('RECOVERY_TIMEOUT');
+    const after=await this.context(id,token);if(digest(after)!==hash)fail('SELECTED_PHOTO_CHANGED');
+    if(await this.r.sql('postgres','select count(*) from urban_contexts where incident_id='+id)!=='1')fail('PHOTO_NOT_UNIQUE');
+    this.evidence('seleccion-conservada-'+Date.now(),{incidentId:id,beforeHash:hash,duringHash:digest(during),afterHash:digest(after),selectedAsset:before.selectedAsset,photos:1});
+    return {status:'superado',scope:'seleccion manual previa conservada antes/durante/despues de caida; sin nuevas altas ni cambios de seleccion por script'};
+   }finally{await this.recover();}
+  },{force:this.s.selectionVerification?.incidentId!==id});
+ }
+ async sourceDiagnostics({network=false}={}){
   const evidence={at:new Date().toISOString(),queries:{}};
   const queries={
    catalogs:`select coalesce(json_agg(t),'[]'::json) from (select s.source,s.verified_at,v.content_hash,(select count(*) from catalog_entries e where e.version_id=s.active_version_id) entries from catalog_sources s left join catalog_versions v on v.id=s.active_version_id order by s.source) t`,
@@ -121,6 +140,16 @@ export class Workflow {
    const text=await this.r.compose(['exec','-T','external-data-service','curl','-fsS','--max-time','10','http://localhost:8081/actuator/prometheus']);
    evidence.metrics=text.split('\n').filter(l=>/^(external_data_|urbancontext_)/.test(l));
   }catch{evidence.metricsUnavailable=true;}
+  if(network){
+   // HEAD de la raíz pública: sin api_key, sin operación autenticada ni URLs de descarga.
+   // No adelanta ciclos ni modifica reservas, cuota, red, TLS o timeouts del cliente Java.
+   try{
+    const text=await this.r.compose(['exec','-T','external-data-service','sh','-c','curl -sS -I --connect-timeout 2 --max-time 5 --output /dev/null --write-out "%{http_code}|%{time_namelookup}|%{time_connect}|%{time_appconnect}|%{time_total}|%{ssl_verify_result}" https://opendata.aemet.es/ 2>/dev/null; probe_exit=$?; printf "\\n%s\\n" "$probe_exit"']);
+    const [times,exit]=text.trim().split('\n'),v=times.split('|').map(Number);
+    if(v.length!==6||!v.every(Number.isFinite)||!/^\d+$/.test(exit))fail('NETWORK_PROBE_RESPONSE');
+    evidence.publicNetwork={scope:'HEAD public root without authentication; not API/JDK validation',httpStatus:v[0],dnsSeconds:v[1],connectSeconds:v[2],tlsSeconds:v[3],totalSeconds:v[4],tlsVerifyResult:v[5],exitCode:Number(exit)};
+   }catch{evidence.publicNetwork={unavailable:true};}
+  }
   this.evidence('diagnostico-fuentes-'+Date.now(),evidence);
  }
  async business(){

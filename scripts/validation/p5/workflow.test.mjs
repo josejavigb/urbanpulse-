@@ -38,6 +38,26 @@ test('recuperación solo arranca servicios registrados propios',async()=>{
 });
 test('fallo recuperando no borra el servicio pendiente',async()=>{const w=fixture({mutate:async()=>{throw Error('DOCKER');}});w.s.stopped=['external-data-db'];await assert.rejects(w.recover());assert.equal(w.s.stopped.length,1);});
 test('weather ausente necesita código explícito',()=>{assert.equal(weatherValid({weather:null}),false);assert.equal(weatherValid({weather:null,weatherCode:'NO_DATA'}),true);});
+test('selección manual se conserva en caída sin crear ni seleccionar por API',async()=>{
+ const calls=[],snapshot={incidentId:4,selectedAsset:{externalId:'10003',source:'BUS_STOPS'}};
+ const w=fixture({login:async()=> 'secret',request:async(path,o)=>{assert.equal(o.method,undefined);return {status:200,data:snapshot};},mutate:async args=>calls.push(args),health:async()=>({status:'UP'}),sql:async()=> '1'});
+ await w.verifySelection(4);assert.equal(w.s.cases.seleccion_conservada.status,'superado');
+ assert.deepEqual(calls,[['stop','external-data-service'],['start','external-data-service']]);assert.deepEqual(w.s.incidents,{});
+});
+test('foto seleccionada alterada falla y recupera servicio propio',async()=>{
+ let reads=0;const calls=[],w=fixture({login:async()=> 'secret',request:async()=>({status:200,data:{incidentId:4,selectedAsset:{externalId:++reads===1?'10003':'other',source:'BUS_STOPS'}}}),mutate:async args=>calls.push(args)});
+ await w.verifySelection(4);assert.equal(w.s.cases.seleccion_conservada.status,'fallido');
+ assert.equal(w.s.cases.seleccion_conservada.reason,'SELECTED_PHOTO_CHANGED');assert.deepEqual(calls,[['stop','external-data-service'],['start','external-data-service']]);
+});
+test('sin selección previa la comprobación dirigida no provoca ninguna caída',async()=>{
+ let stops=0;const w=fixture({login:async()=> 'secret',request:async()=>({status:200,data:{incidentId:4,selectedAsset:null}}),mutate:async()=>{stops++;}});
+ await w.verifySelection(4);assert.equal(w.s.cases.seleccion_conservada.status,'pendiente');assert.equal(stops,0);
+});
+test('reanudación de selección no sobrescribe la foto base ya guardada',async()=>{
+ let stopped=false;const w=fixture({login:async()=> 'secret',request:async()=>({status:200,data:{incidentId:4,selectedAsset:{externalId:'10003',source:'BUS_STOPS'}}}),mutate:async()=>{stopped=true;}});
+ w.s.selectionVerification={incidentId:4,hash:'prior-hash'};
+ await w.verifySelection(4);assert.equal(w.s.cases.seleccion_conservada.reason,'SELECTION_BASELINE_CHANGED');assert.equal(stopped,false);assert.equal(w.s.selectionVerification.hash,'prior-hash');
+});
 test('regression: paginación completa se acredita aunque espere el sincronizador horario',{tag:'regression'},async()=>{
  const w=fixture({compose:async args=>JSON.stringify({version:'v1',items:[{externalId:'110',name:'CENTRO',version:'v1'}],nextPageToken:null}),sql:async()=>''});
  await w.districts();
@@ -58,6 +78,14 @@ test('diagnóstico de fuentes es solo lectura y no archiva configuración privad
  assert.equal(result.queries.weather.observations,10);assert.equal(result.queries.weather.recent_observations,0);
  assert.equal(result.settings.aemetKeyPresent,true);assert.ok(!text.includes('sensitive-value'));assert.ok(!text.includes('AEMET_API_KEY'));
  assert.ok(sql.every(query=>query.startsWith('select ')));assert.deepEqual(result.metrics,['external_data_weather_rejected_rows_total 0']);
+});
+test('diagnóstico dirigido de red solo usa HEAD público sin autenticación ni llamadas de API',async()=>{
+ const calls=[],w=fixture({sql:async()=> '[]',config:async()=>({services:{'external-data-service':{environment:{AEMET_API_KEY:'private-value'}}}}),compose:async args=>{calls.push(args);return args.includes('sh')?'200|0.01|0.02|0.03|0.04|0\n0':'';}});
+ await w.sourceDiagnostics({network:true});
+ const files=(await import('node:fs')).readdirSync(w.out),result=JSON.parse(readFileSync(join(w.out,files[0]),'utf8'));
+ assert.equal(result.publicNetwork.exitCode,0);assert.equal(result.publicNetwork.httpStatus,200);
+ const command=calls.find(args=>args.includes('sh')).at(-1);
+ assert.match(command,/curl -sS -I/);assert.match(command,/https:\/\/opendata\.aemet\.es\//);assert.doesNotMatch(command,/api_key|private-value|\/opendata\/api\//);
 });
 test('regression: observabilidad usa job audit del scrape existente',{tag:'regression'},async()=>{
  const w=fixture({fetcher:async()=>new Response(JSON.stringify({status:'success',data:{result:['backend','audit','external-data-service'].map(job=>({metric:{job},value:[1,'1']}))}})),compose:async()=> 'process_cpu_usage 0.1'});
