@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { UserMessage } from '../../../lib/errors'
 import { relativeTime } from '../../../lib/format'
-import { newIdempotencyKey } from '../../../lib/idempotencyKey'
+import { newIdempotencyKey, repeatableMessages } from '../../../lib/idempotencyKey'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { Card } from '../../../ui/Card'
@@ -13,11 +13,9 @@ import { useCursorList } from './useCursorList'
 
 // Los comunes (INCIDENT_LOCKED, FORBIDDEN, NETWORK_ERROR…) ya están en messageFor
 const splitMessages: Record<string, UserMessage> = {
+  ...repeatableMessages,
   INCIDENT_NOT_SPLITTABLE: { title: 'No se puede separar este reporte.', detail: 'La incidencia está cerrada o rechazada, o solo le queda un reporte.' },
   REPORT_NOT_FOUND: { title: 'Ese reporte ya no está en esta incidencia.', detail: 'Puede que otra persona lo haya separado.' },
-  INCIDENT_NOT_FOUND: { title: 'No encontramos la incidencia.', detail: 'Puede que se haya unido a otra.' },
-  IDEMPOTENCY_KEY_REUSED: { title: 'Ya se había hecho.', detail: 'El primer envío sí llegó, con otros datos. Actualiza para ver el resultado.' },
-  IDEMPOTENCY_KEY_IN_PROGRESS: { title: 'El envío anterior sigue en curso.', detail: 'Espera unos segundos y vuelve a intentarlo.' },
 }
 
 /**

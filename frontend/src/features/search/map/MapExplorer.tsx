@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { messageForError, type UserMessage } from '../../../lib/errors'
-import { relativeTime } from '../../../lib/format'
+import { relativeTime, reportsLabel } from '../../../lib/format'
 import { priorityLabels, statusLabels } from '../../../lib/labels'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
@@ -125,7 +125,7 @@ export function MapExplorer({ filters, initialView, selectedId, onSelect, onMove
               {selected.priority ? <PriorityBadge priority={selected.priority} /> : <span>Sin prioridad</span>}
             </div>
             {selected.normalizedAddress && <p>{selected.normalizedAddress}</p>}
-            <p className="up-inbox__meta">Creada {relativeTime(selected.createdAt)}</p>
+            <p className="up-inbox__meta">Creada {relativeTime(selected.createdAt)} · {reportsLabel(selected.reportCount)}</p>
             <Link to={`/incidents/${selected.id}`} className="up-map__link">Ver detalle</Link>
           </Card>
         )}
@@ -143,6 +143,8 @@ export function MapExplorer({ filters, initialView, selectedId, onSelect, onMove
                       {statusLabels[point.status]}
                       {' · '}
                       {point.priority ? priorityLabels[point.priority] : 'Sin prioridad'}
+                      {' · '}
+                      {reportsLabel(point.reportCount)}
                     </small>
                   </button>
                 </li>

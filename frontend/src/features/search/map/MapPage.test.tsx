@@ -305,3 +305,19 @@ describe('MapPage (spec frontend/018)', () => {
     expect(params.getAll('statuses')).toEqual(['VALIDATED'])
   })
 })
+
+describe('Número de reportes en el mapa (spec frontend/023)', () => {
+  it('criterio 26: la lista y la tarjeta leen cuántos tiene, también si es uno', async () => {
+    respondWith([POINT, { ...OTHER, reportCount: 2 }])
+    renderApp('/map', 'TECHNICIAN')
+
+    const list = within(await screen.findByRole('list', { name: 'Incidencias del mapa' }))
+    expect(list.getByRole('button', { name: /Farola apagada en Larios/ })).toHaveTextContent(/Asignada · Urgente · 1 reporte$/)
+    const other = list.getByRole('button', { name: /Bache en Alameda/ })
+    expect(other).toHaveTextContent(/Validada · Sin prioridad · 2 reportes$/)
+
+    await userEvent.click(other)
+
+    expect(await screen.findByText(/^Creada .+ · 2 reportes$/)).toBeInTheDocument()
+  })
+})

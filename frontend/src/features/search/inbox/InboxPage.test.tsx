@@ -554,3 +554,17 @@ describe('InboxPage (spec search/007)', () => {
     expect(requests[0].get('departmentId')).toBe('4')
   })
 })
+
+describe('Número de reportes en la bandeja (spec frontend/023)', () => {
+  it('criterio 25: cada incidencia lee cuántos tiene, también si es uno', async () => {
+    optionsRespond()
+    inboxRespond(() => HttpResponse.json({
+      items: [INCIDENT, { ...INCIDENT, id: 43, title: 'Bache en Alameda', reportCount: 2 }], nextPageToken: null,
+    }))
+    renderApp('/inbox', 'TECHNICIAN')
+
+    expect(await screen.findByRole('link', { name: /Farola apagada en Larios/ }))
+      .toHaveTextContent(/Alumbrado público · Creada .+ · 1 reporte(?!s)/)
+    expect(screen.getByRole('link', { name: /Bache en Alameda/ })).toHaveTextContent(/· 2 reportes/)
+  })
+})
