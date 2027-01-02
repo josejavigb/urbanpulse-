@@ -1,5 +1,5 @@
 ---
-estado: aprobada
+estado: implementada
 modulo: frontend
 rf: [RF05]
 autor: Fernando Pinilla Molina
@@ -51,8 +51,8 @@ También hace que la web distinga un adjunto guardado (201) de uno pendiente (20
   - `PENDING` da `pending`;
   - `FAILED` y `EXPIRED` dan un `ApiError` con `ATTACHMENT_UPLOAD_FAILED` o `ATTACHMENT_UPLOAD_EXPIRED`.
 - **La clave va con el archivo.** Se guarda en memoria, con la huella `incidentId:nombre:tamaño:tipo`. No se usa `lastModified`, que en Android cambia cada vez que se elige el archivo. Como no vive en el componente, sobrevive al remontaje del detalle y al paso del alta al detalle.
-  - **Se conserva** ante un error de red, un 5xx, un 503, `IDEMPOTENCY_KEY_IN_PROGRESS`, un 202 o `FAILED`: el siguiente intento repite la misma subida.
-  - **Se borra** con un 201 o `AVAILABLE`, con `ATTACHMENT_UPLOAD_EXPIRED` o `EXPIRED`, con `ATTACHMENT_UPLOAD_NOT_FOUND` e `IDEMPOTENCY_KEY_REUSED`, y ante cualquier otro 4xx (tipo, tamaño, cuota o incidencia que ya no admite archivos).
+  - **Se conserva** ante un error de red, un 5xx, un 503, un 401 (sesión caducada: el servidor no ha hecho nada), `IDEMPOTENCY_KEY_IN_PROGRESS`, un 202 o `FAILED`: el siguiente intento repite la misma subida.
+  - **Se borra** con un 201 o `AVAILABLE`, con `ATTACHMENT_UPLOAD_EXPIRED` o `EXPIRED`, con `ATTACHMENT_UPLOAD_NOT_FOUND` e `IDEMPOTENCY_KEY_REUSED`, y ante cualquier otro 4xx salvo el 401 (tipo, tamaño, cuota o incidencia que ya no admite archivos).
   - **Otro archivo tiene otra huella y otra clave.** El mismo archivo después de un éxito también lleva una clave nueva.
 
 ## Criterios de aceptación
