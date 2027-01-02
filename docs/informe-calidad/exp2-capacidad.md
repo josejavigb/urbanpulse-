@@ -13,7 +13,7 @@ interrumpidos y capturas de entrega; no nuevas cargas.
 320/s ofrecidas,222,3083/s realizadas,11724descartes(30,53%),100VUs agotados y
 latencias fuera de SLO. No oficial ni capacidad máxima. CSV contrastado y
 análisis en [evidencia preliminar](../specs/search/009-capacidad-picos/campaign-v021/qualification-20261230.md).
-Las tablas oficiales permanecen sin resultados. Nacho (30/12) y Juanjo autorizan
+En ese momento las tablas oficiales permanecían sin resultados. Nacho (30/12) y Juanjo autorizaron
 continuar sin repetir cualificación ni cambiar aplicación/cuotas/perfiles/VUs.
 Los niveles con descartes o VUs agotados se informarán como censurados, sin
 atribuir todos los descartes al servidor ni declarar capacidad máxima.
@@ -24,13 +24,13 @@ cola0 a11:52:15UTC. Heap274,671MiB yrate deGCyoung≤0,023313s/s en la serie
 exportada. Cgroup/WSL/Windows posteriores no reconstruyen throttling/swap del
 ensayo. Son observaciones preliminares, sin causa raíz única ni capacidad máxima.
 
-**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** referencia v0.2.1 publicada, SHA9934ae72f2fc80cbfef73350340662218c8049c3, kit1.1.0 y matriz aprobada por Nacho en #414; identidad Git/Compose acreditada en el PC; campaña autorizada con protocolo de censura documentado, aún sin resultados oficiales. Seis pilotos v0.2.0 preliminares conservados.
+**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** campaña oficial completada y analizada en #449 sobre v0.2.1, SHA9934ae72f2fc80cbfef73350340662218c8049c3, kit1.1.0 y matriz aprobada por Nacho en #414. Treinta y tres ejecuciones, once configuraciones y tres repeticiones por configuración. Pendientes revisión del informe, disposición definitiva de los intentos interrumpidos y capturas Grafana. Seis pilotos v0.2.0 preliminares conservados.
 
 La automatización externa de las33ejecuciones está en [#435](https://github.com/josejavigb/urbanpulse-/pull/435).
 Juanjo confirma el preflight del código7ff6590e en su Windows/Git Bash y
 Compose5.1.1: seis servicios existentes arrancados, espera60s y resultado
 «Preflight correcto. No se han ejecutado cargas». No es una medición ni otra
-cualificación; la ejecución automática espera la revisión de Nacho. El código
+cualificación; la revisión de Nacho se obtuvo antes del intento3 oficial. El código
 congelado, los perfiles y el tratamiento de la censura no cambian.
 
 Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), el [DD-007](../design-docs/DD-007-observabilidad-sli-slo.md) y [search/010](../specs/search/010-adaptacion-analisis/informe-template.md). Las pruebas de integración previas de #340 no son resultados oficiales ni rellenan las tablas de este informe.
@@ -133,7 +133,7 @@ node scripts/performance/kit/privacy.mjs "scripts/performance/results/exp2-capac
 
 `niveles.json` enlaza carga y artefactos por repetición/escenario según [ANALYSIS.md](../../scripts/performance/block2/ANALYSIS.md). Las CLI solo analizan archivos; no ejecutan HTTP ni reconstruyen descartes desde errores.
 
-Publicar la tabla común y el análisis por escenario/nivel como salidas distintas. Comparar mediana/rango de la misma métrica y nivel; no fusionar percentiles. Las tablas oficiales siguen pendientes.
+Publicar la tabla común y el análisis por escenario/nivel como salidas distintas. Comparar mediana/rango de la misma métrica y nivel; no fusionar percentiles. Las tablas oficiales recibidas están en [resultados/exp2-attempt3-levels.md](resultados/exp2-attempt3-levels.md); el procedimiento anterior se conserva para reproducibilidad, no como solicitud de nuevas ejecuciones.
 
 ## 4. Resultados
 
@@ -145,7 +145,13 @@ sin summary/meta/muestras HTTP adjuntos. No se incorporan a tablas oficiales
 ni sustituyen tres repeticiones comparables. Los picos del generador y la
 censura del mapa se conservan; no se declara capacidad máxima.
 
-**Sin resultados oficiales.** Tag/SHA, N10000 y pool ya están fijados; faltan cierre de perfiles/protocolo, tres repeticiones y sus tablas. No se sustituyen por números de fixtures ni de los humos de integración. No hay un punto de capacidad ni un incumplimiento declarado.
+**Resultados oficiales del intento3:** [análisis contrastado](resultados/exp2-attempt3-analisis.md),
+[tabla de21combinaciones perfil/nivel](resultados/exp2-attempt3-levels.md) y
+[63filas por repetición](resultados/exp2-attempt3-levels.csv). Se acreditan altas
+50/s con50VUs y pacing1s,40/s abiertas y mapa fijo160/s sin pérdidas en3/3.
+El mapa fijo320/s presenta descartes y censura100VUs; el creciente320/s cumple
+en su historia de carga. No se equiparan ambos perfiles ni se afirma capacidad
+máxima. La cualificación fallida y los seis pilotos permanecen preliminares.
 
 ## 5. Variabilidad y `dropped_iterations`
 
@@ -163,11 +169,16 @@ Capturas previstas en *Monolito* y *Base de datos del monolito*: latencia HTTP f
 
 `incidents_creation_total{location_source="MAP"}` ayuda a contrastar altas durante el horizonte, separando calentamiento y SQL precargado; un incremento no es una latencia ni sustituye un recuento SQL si hay resultados inciertos. Vigilar reinicios de contadores. El vaciado posterior del trabajo asíncrono no es una métrica de recuperación del experimento 3; su captura antes de cada restauración requiere resolver la limitación del runner señalada en la guía.
 
-Las gráficas serán capturas de Grafana, sin código propio, de la repetición con p95 mediano de cada operación/condición. Pie obligatorio: tablero/panel, UTC exacto, operación/nivel, condición y repetición. Capturas y tablas permanecen pendientes.
+Las gráficas serán capturas de Grafana, sin código propio, de la repetición con p95 mediano de cada operación/condición. Pie obligatorio: tablero/panel, UTC exacto, operación/nivel, condición y repetición. Las tablas están contrastadas; las capturas siguen pendientes. No se sustituyen por figuras sintéticas ni se repiten cargas para obtenerlas: usar el intervalo histórico conservado.
 
 ## 7. Conclusiones
 
-**Pendientes de campaña.** Se responderá con el primer nivel que incumple sostenidamente la política acordada, el máximo ensayado que cumple todos los SLO en tres repeticiones comparables y su variabilidad. Inicio de degradación respecto a baseline e incumplimiento absoluto de SLO son conclusiones distintas; si faltan políticas/muestras, se dirá «no verificable».
+**Campaña completada:** las conclusiones y sus límites están en
+[el análisis oficial](resultados/exp2-attempt3-analisis.md). Todos los niveles
+cumplen SLO de las solicitudes realizadas; eso no demuestra atender320/s fijas
+sin pérdidas. La evidencia de CPU/Hikari y la censura por concurrencia no permiten
+una causa raíz única. El inicio temporal de degradación por ventanas no se
+reconstruye desde percentiles agregados si falta el artefacto correspondiente.
 
 Hipótesis a contrastar, no conclusiones: pool Hikari, PostgreSQL, CPU/GC, generador y trabajo asíncrono de contexto/duplicados. Correlación temporal no demuestra causa. No se propone optimización antes de obtener evidencia.
 
