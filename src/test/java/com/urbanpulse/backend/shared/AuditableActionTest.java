@@ -87,11 +87,11 @@ class AuditableActionTest {
     void constructor_withoutEventIdOrOccurredAt_throws() {
         // when / then
         assertThatThrownBy(() -> new AuditableAction(null, 7L, "CATEGORY_UPDATED", "CATEGORY", 3L, null, NOW,
-                null, null, null))
+                null, null, null, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("eventId");
         assertThatThrownBy(() -> new AuditableAction(UUID.randomUUID(), 7L, "CATEGORY_UPDATED", "CATEGORY", 3L, null,
-                null, null, null, null)).isInstanceOf(IllegalArgumentException.class)
+                null, null, null, null, null)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("occurredAt");
     }
 
@@ -104,6 +104,37 @@ class AuditableActionTest {
         assertThat(event.incidentUuid()).isNull();
         assertThat(event.fromStatus()).isNull();
         assertThat(event.toStatus()).isNull();
+        assertThat(event.relatedIncidentUuid()).isNull();
+    }
+
+    @Test
+    void withRelatedIncident_returnsACopyAndTheOtherCopiesKeepIt() {
+        // given
+        AuditableAction event = AuditableAction.of(7L, "INCIDENT_MERGED", "INCIDENT", 3L, null, NOW);
+        UUID incident = UUID.randomUUID();
+        UUID absorbed = UUID.randomUUID();
+
+        // when: spec lifecycle/030, en los dos órdenes
+        AuditableAction last = event.withIncident(incident).withRelatedIncident(absorbed);
+        AuditableAction first = event.withRelatedIncident(absorbed).withIncident(incident)
+                .withStatusChange("REPORTED", "VALIDATED");
+
+        // then
+        assertThat(last.relatedIncidentUuid()).isEqualTo(absorbed);
+        assertThat(last).usingRecursiveComparison().ignoringFields("incidentUuid", "relatedIncidentUuid")
+                .isEqualTo(event);
+        assertThat(first.relatedIncidentUuid()).isEqualTo(absorbed);
+        assertThat(first.incidentUuid()).isEqualTo(incident);
+        assertThat(event.relatedIncidentUuid()).isNull();
+    }
+
+    @Test
+    void withRelatedIncident_withoutUuid_throws() {
+        // given
+        AuditableAction event = AuditableAction.of(7L, "INCIDENT_MERGED", "INCIDENT", 3L, null, NOW);
+
+        // when / then
+        assertThatThrownBy(() -> event.withRelatedIncident(null)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

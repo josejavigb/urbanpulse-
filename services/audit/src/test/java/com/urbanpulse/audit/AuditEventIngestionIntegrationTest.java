@@ -292,5 +292,9 @@ class AuditEventIngestionIntegrationTest {
         Map<String, Object> onCategory = row(UUID.fromString("33333333-3333-3333-3333-333333333333"));
         assertThat(onCategory.get("resource_type")).isEqualTo("CATEGORY");
         assertThat(onCategory.get("resource_id")).isEqualTo(3L);
+        Map<String, Object> merged = row(UUID.fromString("44444444-4444-4444-4444-444444444444"));
+        assertThat(merged.get("related_incident_uuid"))
+                .isEqualTo(UUID.fromString("55555555-5555-5555-5555-555555555555"));
+        assertThat(merged.get("detail_hash")).isNull();
     }
 }

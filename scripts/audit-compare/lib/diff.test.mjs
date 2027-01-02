@@ -10,6 +10,7 @@ const base = {
   incidentUuid: 'u1',
   fromStatus: 'REGISTERED',
   toStatus: 'VALIDATED',
+  relatedIncidentUuid: null,
   resourceType: 'INCIDENT',
   resourceId: '3',
   detailMd5: 'abc',
@@ -54,7 +55,7 @@ describe('diferencias (criterio 12)', () => {
     assert.deepEqual(summary(diff({ logs: [], events: [event()] })), { ...empty, extra: ['e1'], exitCode: 1 })
   })
 
-  for (const field of ['type', 'occurredAt', 'actorId', 'incidentUuid', 'fromStatus', 'toStatus']) {
+  for (const field of ['type', 'occurredAt', 'actorId', 'incidentUuid', 'fromStatus', 'toStatus', 'relatedIncidentUuid']) {
     it(`${field} distinto`, () => {
       const result = diff({ logs: [log()], events: [event({ [field]: 'otro' })] })
       assert.deepEqual(result.different, [{ eventId: 'e1', fields: [field] }])

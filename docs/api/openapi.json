@@ -228,6 +228,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "relatedIncidentUuid": {
+            "format": "uuid",
+            "type": "string"
+          },
           "resourceId": {
             "format": "int64",
             "type": "integer"

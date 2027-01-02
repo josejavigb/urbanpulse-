@@ -132,6 +132,7 @@ Long currentIncidentIdOf(Long id);
   - `IncidentsMerged(Long survivorId, UUID survivorUuid, Long absorbedId, UUID absorbedUuid, Long actorId, Instant occurredAt)`;
   - `IncidentReportSplit(Long originId, UUID originUuid, Long newIncidentId, UUID newUuid, Long reportId, Long reporterId, Long actorId, Instant occurredAt)`;
   - `AuditableAction` `INCIDENT_MERGED` e `INCIDENT_SPLIT` (tipo `INCIDENT`, recurso = la superviviente o el origen, y en el detalle solo el UUID de la otra incidencia, `absorbedUuid` o `newUuid`, sin ids numéricos (ADR-0023) ni el motivo).
+    > **Nota (2027-01-01):** ese UUID va ahora en el campo `relatedIncidentUuid` y el detalle queda vacío (spec [`lifecycle/030`](../../lifecycle/030-uniones-y-separaciones-en-auditoria/spec.md)).
 - **`IncidentCreated` y `CommentAdded`** no cambian.
 - **Entrega:** al menos una vez. Los consumidores deben ser idempotentes.
 - **Consume:** nada nuevo.

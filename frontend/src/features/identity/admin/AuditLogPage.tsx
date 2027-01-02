@@ -7,6 +7,7 @@ import { exactDateTime, relativeTime } from '../../../lib/format'
 import { statusLabels } from '../../../lib/labels'
 import { useSession } from '../../../session/context'
 import { historyPath } from '../../lifecycle/audit/auditApi'
+import { relatedIncidentOf } from '../../lifecycle/audit/relatedIncident'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { Card } from '../../../ui/Card'
@@ -212,6 +213,7 @@ export function AuditLogPage() {
             {items.map(entry => {
               const who = actorOf(entry)
               const resource = `${resourceTypes[entry.resourceType] ?? entry.resourceType} ${entry.resourceId ?? ''}`.trim()
+              const related = relatedIncidentOf(entry.action, entry)
               const canFilterByActor = who.filterable && actorId !== who.filterable.id
               return (
                 <li key={entry.id} className="up-admin__item">
@@ -231,12 +233,16 @@ export function AuditLogPage() {
                   {entry.fromStatus && entry.toStatus && (
                     <p className="up-admin__entry">{statusLabel(entry.fromStatus)} → {statusLabel(entry.toStatus)}</p>
                   )}
+                  {related && <p className="up-admin__entry up-admin__detail">{related.text}</p>}
                   {entry.detail && <p className="up-admin__entry up-admin__detail">{entry.detail}</p>}
                   {(entry.incidentUuid || canFilterByActor) && (
                     <div className="up-admin__actions">
                       {entry.incidentUuid && (
                         <Link to={historyPath(entry.incidentUuid)} className="up-button up-button--secondary up-admin__link"
                           aria-label={`Ver su historia: ${resource}`}>Ver su historia</Link>
+                      )}
+                      {related && (
+                        <Link to={historyPath(related.uuid)} className="up-button up-button--secondary up-admin__link">Ver la otra incidencia</Link>
                       )}
                       {canFilterByActor && (
                         <Button variant="secondary" aria-label={`Ver solo las acciones de ${who.label}`}

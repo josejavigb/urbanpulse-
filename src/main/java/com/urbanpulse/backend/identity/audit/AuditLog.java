@@ -58,6 +58,8 @@ public class AuditLog {
     @Column(length = 32)
     private String toStatus;
 
+    private UUID relatedIncidentUuid;
+
     /**
      * occurredAt se trunca a microsegundos, la precisión de la columna.
      */
@@ -73,6 +75,7 @@ public class AuditLog {
         entry.incidentUuid = event.incidentUuid();
         entry.fromStatus = event.fromStatus();
         entry.toStatus = event.toStatus();
+        entry.relatedIncidentUuid = event.relatedIncidentUuid();
         return entry;
     }
 }

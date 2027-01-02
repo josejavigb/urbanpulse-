@@ -1,7 +1,7 @@
 // Cruza los dos registros por eventId (spec lifecycle/022, criterios 11 a 14). Función pura: no lee ni escribe nada.
 // La referencia es audit_logs: "missing" falta en el servicio y "extra" sobra en él.
 
-const FIELDS = ['type', 'occurredAt', 'actorId', 'incidentUuid', 'fromStatus', 'toStatus']
+const FIELDS = ['type', 'occurredAt', 'actorId', 'incidentUuid', 'fromStatus', 'toStatus', 'relatedIncidentUuid']
 
 /** Los nombres de los campos que no coinciden. Nunca devuelve valores. */
 function differentFields(log, event) {

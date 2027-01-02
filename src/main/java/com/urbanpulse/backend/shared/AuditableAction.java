@@ -26,10 +26,13 @@ import java.util.regex.Pattern;
  * @param fromStatus   el estado de origen de un cambio de estado, en MAYUSCULAS_SNAKE, o null; con
  *                     {@link #withStatusChange(String, String)}
  * @param toStatus     el estado de destino, con fromStatus: los dos o ninguno
+ * @param relatedIncidentUuid la otra incidencia de una unión (la absorbida) o de una separación (la nueva), o null; se
+ *                     añade con {@link #withRelatedIncident(UUID)}
  */
 public record AuditableAction(UUID eventId, Long actorId, String action, String resourceType, Long resourceId,
                               String detail, Instant occurredAt,
-                              UUID incidentUuid, String fromStatus, String toStatus) {
+                              UUID incidentUuid, String fromStatus, String toStatus,
+                              UUID relatedIncidentUuid) {
 
     private static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]*");
     private static final int MAX_CODE_LENGTH = 64;
@@ -61,7 +64,7 @@ public record AuditableAction(UUID eventId, Long actorId, String action, String 
     public static AuditableAction of(Long actorId, String action, String resourceType, Long resourceId,
                                      String detail, Instant occurredAt) {
         return new AuditableAction(UUID.randomUUID(), actorId, action, resourceType, resourceId, detail, occurredAt,
-                null, null, null);
+                null, null, null, null);
     }
 
     /**
@@ -72,7 +75,7 @@ public record AuditableAction(UUID eventId, Long actorId, String action, String 
             throw new IllegalArgumentException("incidentUuid es obligatorio en withIncident");
         }
         return new AuditableAction(eventId, actorId, action, resourceType, resourceId, detail, occurredAt,
-                incidentUuid, fromStatus, toStatus);
+                incidentUuid, fromStatus, toStatus, relatedIncidentUuid);
     }
 
     /**
@@ -80,7 +83,18 @@ public record AuditableAction(UUID eventId, Long actorId, String action, String 
      */
     public AuditableAction withStatusChange(String fromStatus, String toStatus) {
         return new AuditableAction(eventId, actorId, action, resourceType, resourceId, detail, occurredAt,
-                incidentUuid, fromStatus, toStatus);
+                incidentUuid, fromStatus, toStatus, relatedIncidentUuid);
+    }
+
+    /**
+     * Una copia del evento, con el mismo eventId, que dice cuál es la otra incidencia de una unión o una separación.
+     */
+    public AuditableAction withRelatedIncident(UUID relatedIncidentUuid) {
+        if (relatedIncidentUuid == null) {
+            throw new IllegalArgumentException("relatedIncidentUuid es obligatorio en withRelatedIncident");
+        }
+        return new AuditableAction(eventId, actorId, action, resourceType, resourceId, detail, occurredAt,
+                incidentUuid, fromStatus, toStatus, relatedIncidentUuid);
     }
 
     private static void requireCode(String field, String value) {

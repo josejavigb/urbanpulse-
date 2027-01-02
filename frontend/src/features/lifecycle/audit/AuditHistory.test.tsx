@@ -10,6 +10,8 @@ startApiServer()
 
 const UUID = '3f6c2b9e-8a41-4d0e-9c57-1f2a6b7d8e90'
 
+const RELATED = '0f8fad5b-d9cb-469f-a165-70867728950e'
+
 const event = (id: number, fields: Partial<AuditEvent> = {}): AuditEvent => ({
   eventId: `00000000-0000-0000-0000-00000000000${id}`, occurredAt: '2026-12-01T10:00:00Z', type: 'CATEGORY_CREATED',
   resourceType: 'CATEGORY', resourceId: 3, incidentUuid: null, relatedIncidentUuid: null, actor: null, fromStatus: null, toStatus: null, detail: null,
@@ -105,6 +107,30 @@ describe('Panel de auditoría (spec frontend/022)', () => {
 
     for (const text of texts) expect(rows()[0]).toHaveTextContent(text)
     expect(rows()[0]).not.toHaveTextContent(type)
+  })
+
+  it.each([
+    ['INCIDENT_MERGED', '', `Incidencia absorbida: ${RELATED}`, RELATED],
+    ['INCIDENT_MERGED', UUID, `Incidencia absorbida: ${RELATED}`, RELATED],
+    ['INCIDENT_MERGED', RELATED.toUpperCase(), `Unida a: ${UUID}`, UUID],
+    ['INCIDENT_SPLIT', '', `Incidencia nueva: ${RELATED}`, RELATED],
+    ['INCIDENT_SPLIT', UUID, `Incidencia nueva: ${RELATED}`, RELATED],
+    ['INCIDENT_SPLIT', RELATED, `Separada de: ${UUID}`, UUID],
+  ])('en %s, mirando "%s", dice cuál es la otra incidencia y la enlaza (spec lifecycle/030, criterio 9)', async (type, viewed, text, other) => {
+    respond(list({ ...STARTED, type, fromStatus: null, toStatus: null, relatedIncidentUuid: RELATED }))
+    await open(viewed ? `/audit-panel?incidentUuid=${viewed}` : '/audit-panel')
+
+    const [row] = rows()
+    expect(within(row).getByText(text)).toBeInTheDocument()
+    expect(within(row).getByRole('link', { name: 'Ver la otra incidencia' })).toHaveAttribute('href', `/audit-panel?incidentUuid=${other}`)
+  })
+
+  it('una unión anterior, con el UUID en el texto, lo sigue mostrando y no enlaza a otra (spec lifecycle/030)', async () => {
+    respond(list({ ...STARTED, type: 'INCIDENT_MERGED', fromStatus: null, toStatus: null, detail: { text: `absorbedUuid=${RELATED}`, deleted: false } }))
+    await open()
+
+    expect(rows()[0]).toHaveTextContent(`absorbedUuid=${RELATED}`)
+    expect(screen.queryByRole('link', { name: 'Ver la otra incidencia' })).not.toBeInTheDocument()
   })
 
   it('muestra el texto del evento o "Texto eliminado" (criterio 8)', async () => {

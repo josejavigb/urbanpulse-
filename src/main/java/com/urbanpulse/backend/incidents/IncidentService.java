@@ -604,9 +604,9 @@ public class IncidentService {
 
         eventPublisher.publishEvent(new IncidentReportSplit(originId, origin.getUuid(), created.getId(),
                 created.getUuid(), reportId, report.getReporterId(), actorId, now));
-        eventPublisher.publishEvent(AuditableAction.of(actorId, "INCIDENT_SPLIT", "INCIDENT", originId,
-                        "newUuid=" + created.getUuid(), now)
-                .withIncident(origin.getUuid()));
+        eventPublisher.publishEvent(AuditableAction.of(actorId, "INCIDENT_SPLIT", "INCIDENT", originId, null, now)
+                .withIncident(origin.getUuid())
+                .withRelatedIncident(created.getUuid()));
         return new IncidentSplitResponse(originId, origin.getUuid(), created.getId(), created.getUuid(),
                 Math.toIntExact(reportCount - 1));
     }
@@ -629,9 +629,9 @@ public class IncidentService {
 
         eventPublisher.publishEvent(new IncidentsMerged(survivorId, survivor.getUuid(), absorbedId,
                 absorbed.getUuid(), actorId, now));
-        eventPublisher.publishEvent(AuditableAction.of(actorId, "INCIDENT_MERGED", "INCIDENT", survivorId,
-                        "absorbedUuid=" + absorbed.getUuid(), now)
-                .withIncident(survivor.getUuid()));
+        eventPublisher.publishEvent(AuditableAction.of(actorId, "INCIDENT_MERGED", "INCIDENT", survivorId, null, now)
+                .withIncident(survivor.getUuid())
+                .withRelatedIncident(absorbed.getUuid()));
         return new IncidentMergeResult(survivorId, survivor.getUuid(), absorbedId, absorbed.getUuid(),
                 Math.toIntExact(reportRepository.countByIncidentId(survivorId)));
     }

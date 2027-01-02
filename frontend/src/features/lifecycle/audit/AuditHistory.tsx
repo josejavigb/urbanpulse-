@@ -68,7 +68,7 @@ export function AuditHistory() {
       {items && items.length > 0 && (
         <ol className="up-admin__list" aria-label="Eventos">
           {items.map(event => (
-            <AuditEventItem key={event.eventId} event={event} inHistory={Boolean(filters.incidentUuid)}
+            <AuditEventItem key={event.eventId} event={event} viewedUuid={filters.incidentUuid}
               filteredActorId={actorId} onOnlyActor={id => show({ ...applied, actorId: id })} />
           ))}
         </ol>

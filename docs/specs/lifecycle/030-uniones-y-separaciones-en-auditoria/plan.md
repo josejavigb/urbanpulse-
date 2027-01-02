@@ -92,21 +92,21 @@ Los tests del servicio se lanzan desde `services/audit`, y los de la aplicación
 - `withIncident` y `withStatusChange` tienen que conservar el campo nuevo.
 - **Test:** `AuditableActionTest` (copias en cualquier orden) y `AuditEnvelopeFactoryTest`. El fichero de ejemplos gana una unión; lo comprueban los tests de los dos proyectos. Criterio 2.
 - **Verificar:** `./mvnw -q -Dtest='AuditableActionTest,AuditEnvelopeFactoryTest' test` y, en el servicio, `./mvnw -q -Dtest=AuditEventIngestionIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. `audit_logs` y su respuesta
 
 - **Ficheros:** `V<fecha>__identity_add_related_incident_to_audit_logs.sql`, `AuditLog`, `AuditLogRepository`, `AuditLogEntryResponse` y `docs/api/openapi.json`.
 - **Test:** `AuditLogListenerIntegrationTest`, el test web de `/audit-logs` y `AuditableActionLegacyEventIntegrationTest`, con una unión en el formato anterior. Criterios 2 y 3.
 - **Verificar:** `./mvnw -q -Dtest='AuditLog*Test,AuditableActionLegacyEventIntegrationTest' test`. Para regenerar el contrato, `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Publicar el dato al unir y al separar
 
 - **Ficheros:** `IncidentService`, solo las dos publicaciones: detalle nulo y `.withRelatedIncident(...)`.
 - **Test:** `IncidentMergeIntegrationTest` e `IncidentSplitIntegrationTest`, que hoy comprueban el texto y pasan a comprobar el campo. En `DuplicateMergeIntegrationTest`, unir con `:merge` deja el dato en `audit_logs`. Criterio 1.
 - **Verificar:** `./mvnw -q -Dtest='IncidentMergeIntegrationTest,IncidentSplitIntegrationTest,DuplicateMergeIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Las dos pantallas
 
@@ -115,13 +115,13 @@ Los tests del servicio se lanzan desde `services/audit`, y los de la aplicación
 - El enlace se llama "Ver la otra incidencia" y usa `historyPath`.
 - **Test:** `AuditHistory.test.tsx` (las cuatro frases y el enlace) y `AuditLogPage.test.tsx` (con el dato y con una entrada anterior). Criterios 9 y 10.
 - **Verificar:** `cd frontend && npm test -- AuditHistory AuditLogPage`, `npm run lint` y `npm run build`
-- [ ] Hecho
+- [x] Hecho
 
 ### 9. Comparación y documentos
 
 - **Ficheros:** `scripts/audit-compare/lib/queries.mjs` y `diff.mjs`, con sus tests; `AGENTS.md` y la skill `backend-module` (`withRelatedIncident`); notas con fecha en `incidents/018` y `shared/005`; `changelog.d/`.
 - **Verificar:** `node --test 'scripts/audit-compare/**/*.test.mjs'`. Criterio 18.
-- [ ] Hecho
+- [x] Hecho
 
 ## Prueba de punta a punta
 
@@ -137,7 +137,7 @@ Con `docker compose --profile app up -d --build` y los usuarios del perfil `dev`
 ## Verificación final
 
 - [ ] La suite de los dos proyectos y la web, en verde en el CI
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] Cada criterio de aceptación tiene su test:
   - 1 → paso 7
   - 2 → pasos 2, 5 y 6
   - 3 → paso 6
@@ -147,8 +147,8 @@ Con `docker compose --profile app up -d --build` y los usuarios del perfil `dev`
   - 9 y 10 → paso 8
   - 11 a 17 → paso 3
   - 18 → paso 9
-- [ ] Los dos `openapi.json` regenerados
-- [ ] `workspace.dsl` y los ADR no cambian: la estructura es la misma
+- [x] Los dos `openapi.json` regenerados
+- [x] `workspace.dsl` y los ADR no cambian: la estructura es la misma
 
 ## ¿Qué haría fallar esto?
 
