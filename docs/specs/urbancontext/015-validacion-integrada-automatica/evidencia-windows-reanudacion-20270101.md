@@ -1,5 +1,9 @@
 # Reanudación real P5 · Windows · 01/01/2027
 
+Actualización posterior: [selección real conservada02/01](evidencia-seleccion-windows-20270102.md).
+La prueba pendiente de selección de este corte ya está acreditada allí; las cifras
+y observaciones de este paquete anterior se conservan como historial.
+
 Actualiza el [primer análisis](evidencia-windows-20270101.md), sin alterar ninguno
 de los dos paquetes. Refs #243/#450. Exp2 y sus resultados permanecen separados.
 

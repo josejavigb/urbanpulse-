@@ -9,9 +9,9 @@ está en [docs/reparto.md](../../../reparto.md) y los RF en [docs/rf.md](../../.
 | Requisito del profesor/reparto | Estado técnico y evidencia | Qué falta para acreditarlo en la entrega |
 |---|---|---|
 | F4: microservicio, PostgreSQL propio, ingesta municipal/AEMET y refresco | 012/013/#402 y014/#434 integrados. Windows01/01 acredita tres catálogos municipales y entrega remota con BD independiente; ADR-0017/0034 aceptados | Acreditar ingesta AEMET elegible y configuración del despliegue final |
-| RF21/RF22: territorio y activo próximo | Contexto real CENTRO HISTORICO/CENTRO, fuentes y vigencia; conservación de foto comprobada sin selección | Sin candidato en100m en el punto probado: falta selección con un activo real e historia al unir/separar |
+| RF21/RF22: territorio y activo próximo | Contexto territorial real; selección manual de Puerto/BUS_STOPS10003 en incidencia4 conservada antes/durante/después de caída, mismo hash y una foto | Historia al unir/separar y revisión visual; no repetir selección ya acreditada |
 | RF23/RF24: contexto externo y vista | API devuelve weather ausente con código explícito; charset AEMET real acreditado el30/12; OpenAPI versionado | Observación integrada poblada y revisión visual; no ampliar permisos del contexto |
-| RF26/R3/Q7: degradación y recuperación | Windows acredita servicio/backend y después BD: readinessDOWN503/livenessUP200/recuperaciónUP200,3recibos únicos conservados; fallo del probe original en historial | Conservación de selección real e historia; no repetir los fallos ya acreditados |
+| RF26/R3/Q7: degradación y recuperación | Windows acredita servicio/backend/BD y conservación de selección real;3recibos únicos conservados en prueba de BD, fallo del probe original en historial | Historia/UI y límites del fallo de proveedor; no repetir los casos ya acreditados |
 | R1/R2: paginación y trazabilidad | Once distritos en seis páginas y copia local de la misma versión acreditadas; UUID estable y excepción RF08 en ADR-0016 | Recorrido de historia/panel; no inventar UUID por reporte |
 | R4: observabilidad | Windows acredita tres destinos Prometheus UP y series de procesos | Métricas posteriores al refresco AEMET y proveedores activos/configuración final para #389 |
 | V1-01/V1-06: endpointRF08 y detalle | Endpoint y detalle integrados; permisos/recorrido acreditados y #205/#231 cerradas | Regresión conjunta de equipo tras integrar las nuevas pantallas; no reabrir permisos ya resueltos sin un defecto nuevo |
@@ -26,7 +26,8 @@ D-UC7 sigue limitando el replay genérico, sin impedir la recuperación transito
 del consumidor tipado. RF25 no incorpora modelos ni correlación nueva.
 
 Detalle de las acreditaciones, integridad, límites y correcciones del validador:
-[reanudación Windows01/01](../015-validacion-integrada-automatica/evidencia-windows-reanudacion-20270101.md).
+[selección Windows02/01](../015-validacion-integrada-automatica/evidencia-seleccion-windows-20270102.md),
+con enlace a las recogidas anteriores.
 El paquete original permanece privado e intacto; un éxito parcial no cierra F4.
 
 ## Responsabilidades que no se trasladan a P5

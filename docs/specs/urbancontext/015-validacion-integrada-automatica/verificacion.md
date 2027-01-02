@@ -71,8 +71,11 @@ suite verde. CI general deberá verificar el head vigente en su entorno.
 
 ## Pendiente en Windows/despliegue
 
+La [selección real02/01](evidencia-seleccion-windows-20270102.md) está acreditada:
+misma foto seleccionada antes/durante/después de caída y una fila. No repetirla.
+
 La entrada privada/build/municipales/API, recuperación del servicio/backend/BD y
 copia local de distritos cuentan con evidencia Windows. Falta completar el
-diagnóstico AEMET, comprobar selección real y revisión visual014
+diagnóstico AEMET y revisión visual014
 (historia/panel/móvil/AWS). No se puede afirmar entrega F4 cerrada antes de ello.
 Las esperas normales de refresco/cuota producen pendiente, no falso éxito.
