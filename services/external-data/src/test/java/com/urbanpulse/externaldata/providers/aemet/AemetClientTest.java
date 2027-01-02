@@ -17,6 +17,42 @@ import org.springframework.web.client.RestClient;
 class AemetClientTest {
     @Test
     @org.junit.jupiter.api.Tag("regression")
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void fetch_connectTimeoutKeepsCategoryWhenWrappingConnectionError(org.springframework.boot.test.system.CapturedOutput output) {
+        var timeout = new java.net.http.HttpConnectTimeoutException("private-test-key");
+        timeout.initCause(new java.net.ConnectException("https://private.example/?api_key=private-test-key"));
+        server.expect(requestTo(OPERATION)).andRespond(withException(timeout));
+        assertThat(catchThrowableOfType(() -> client().fetch("6175X", "private-test-key"), AemetClient.ProviderException.class).transientFailure()).isTrue();
+        assertThat(output.getOut()).contains("phase=OPERATION reason=CONNECT_TIMEOUT status=0")
+                .doesNotContain("private-test-key", "private.example");
+        server.verify();
+    }
+    @Test
+    @org.junit.jupiter.api.Tag("regression")
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void fetch_timeoutLogsBoundedPhaseWithoutSecretOrCause(org.springframework.boot.test.system.CapturedOutput output) {
+        server.expect(requestTo(OPERATION)).andRespond(withException(new java.net.SocketTimeoutException("private-test-key ?signature=private")));
+        var failure = catchThrowableOfType(() -> client().fetch("6175X", "private-test-key"), AemetClient.ProviderException.class);
+        assertThat(failure.getCause()).isNull();
+        assertThat(output.getOut()).contains("phase=OPERATION reason=READ_TIMEOUT status=0")
+                .doesNotContain("private-test-key", "signature=private", OPERATION);
+        server.verify();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("regression")
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void fetch_metadataMimeFailureLogsPhaseWithoutTemporaryUrl(org.springframework.boot.test.system.CapturedOutput output) {
+        server.expect(requestTo(OPERATION)).andRespond(withSuccess(envelope(ROOT + "/data").replace(ROOT + "/metadata", ROOT + "/metadata?signature=private"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ROOT + "/data")).andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ROOT + "/metadata?signature=private")).andRespond(withSuccess("private-body", MediaType.TEXT_HTML));
+        assertThatThrownBy(() -> client().fetch("6175X", "private-test-key")).isInstanceOf(AemetClient.ProviderException.class);
+        assertThat(output.getOut()).contains("phase=METADATA reason=CONTENT_TYPE status=0")
+                .doesNotContain("private-test-key", "signature=private", "private-body");
+        server.verify();
+    }
+    @Test
+    @org.junit.jupiter.api.Tag("regression")
     void fetch_observedLatin9PlainData_preservesRawBytesAndDecodesNonAscii() {
         byte[] raw = "[{\"ubi\":\"Rincón €\"}]".getBytes(java.nio.charset.Charset.forName("ISO-8859-15"));
         server.expect(requestTo(OPERATION)).andRespond(withSuccess(envelope(ROOT + "/data"), MediaType.APPLICATION_JSON));
@@ -177,13 +213,16 @@ class AemetClientTest {
     }
 
     @Test
-    void fetch_expiredDownload_discardsPartialResultAndNeverForwardsKey() {
+    @org.junit.jupiter.api.Tag("regression")
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void fetch_expiredDownload_discardsPartialResultAndNeverForwardsKey(org.springframework.boot.test.system.CapturedOutput output) {
         server.expect(requestTo(OPERATION)).andRespond(withSuccess(envelope(ROOT + "/expired"), MediaType.APPLICATION_JSON));
         server.expect(requestTo(ROOT + "/expired")).andExpect(headerDoesNotExist("api_key"))
                 .andRespond(withStatus(HttpStatus.FORBIDDEN));
         var failure = catchThrowableOfType(() -> client().fetch("6175X", "private-test-key"), AemetClient.ProviderException.class);
         assertThat(failure.status()).isEqualTo(403);
         assertThat(failure.transientFailure()).isFalse();
+        assertThat(output.getOut()).contains("phase=DATA reason=HTTP_STATUS status=403").doesNotContain("private-test-key");
         server.verify();
     }
 
@@ -207,11 +246,14 @@ class AemetClientTest {
     }
 
     @Test
-    void fetch_tlsFailure_isSanitizedAndNotRetried() {
+    @org.junit.jupiter.api.Tag("regression")
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void fetch_tlsFailure_isSanitizedAndNotRetried(org.springframework.boot.test.system.CapturedOutput output) {
         server.expect(requestTo(OPERATION)).andRespond(withException(new javax.net.ssl.SSLHandshakeException("private-test-key")));
         var failure = catchThrowableOfType(() -> client().fetch("6175X", "private-test-key"), AemetClient.ProviderException.class);
         assertThat(failure.transientFailure()).isFalse();
         assertThat(failure.getCause()).isNull();
+        assertThat(output.getOut()).contains("phase=OPERATION reason=TLS status=0").doesNotContain("private-test-key");
         server.verify();
     }
 
@@ -227,12 +269,15 @@ class AemetClientTest {
     }
 
     @Test
-    void fetch_persistentFailure_stopsAfterOneRetry() {
+    @org.junit.jupiter.api.Tag("regression")
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void fetch_persistentFailure_stopsAfterOneRetry(org.springframework.boot.test.system.CapturedOutput output) {
         server.expect(requestTo(OPERATION)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
         server.expect(requestTo(OPERATION)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
         assertThatThrownBy(() -> client().withResilience(CircuitBreaker.ofDefaults("aemet"), 1, Duration.ZERO)
                 .fetch("6175X", "key")).isInstanceOf(AemetClient.ProviderException.class);
         assertThat(reserved.get()).isEqualTo(2);
+        assertThat(output.getOut()).containsOnlyOnce("AEMET failure phase=OPERATION reason=HTTP_STATUS status=503");
         server.verify();
     }
 
