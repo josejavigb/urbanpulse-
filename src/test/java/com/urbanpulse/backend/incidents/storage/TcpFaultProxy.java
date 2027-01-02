@@ -34,6 +34,7 @@ public final class TcpFaultProxy implements AutoCloseable {
     private final AtomicInteger accepted = new AtomicInteger();
     private volatile Mode mode = Mode.FORWARD;
     private ServerSocket server;
+    private Thread acceptor;
 
     public TcpFaultProxy(String upstreamHost, int upstreamPort) {
         this.upstreamHost = upstreamHost;
@@ -55,6 +56,7 @@ public final class TcpFaultProxy implements AutoCloseable {
         mode = newMode;
         if (newMode == Mode.REFUSE) {
             closeQuietly(server);
+            awaitAcceptor();
         } else if (server.isClosed()) {
             server = listen(port);
         }
@@ -78,10 +80,19 @@ public final class TcpFaultProxy implements AutoCloseable {
         try {
             ServerSocket socket = new ServerSocket();
             socket.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), onPort), 200);
-            daemon(() -> accept(socket));
+            acceptor = daemon(() -> accept(socket));
             return socket;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Con el socket cerrado, el sistema aun puede aceptar una conexion hasta que el hilo sale de accept(). */
+    private void awaitAcceptor() {
+        try {
+            acceptor.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -142,9 +153,10 @@ public final class TcpFaultProxy implements AutoCloseable {
         }
     }
 
-    private static void daemon(Runnable task) {
+    private static Thread daemon(Runnable task) {
         Thread thread = new Thread(task, "tcp-fault-proxy");
         thread.setDaemon(true);
         thread.start();
+        return thread;
     }
 }

@@ -76,7 +76,7 @@ describe('InboxPage (spec search/007)', () => {
   )
 
   it.each<[Role, string]>([
-    ['OPERATOR', 'Si no marcas ninguno, ves las reportadas y las validadas.'],
+    ['OPERATOR', 'Si no marcas ninguno, ves las reportadas y las validadas; con un departamento, todo lo que tiene asignado.'],
     ['TECHNICIAN', 'Si no marcas ninguno, ves las asignadas.'],
     ['ADMIN', 'Si no marcas ninguno, ves todos los estados.'],
   ])('explica qué estados ve %s si no marca ninguno', async (role, hint) => {
@@ -498,13 +498,13 @@ describe('InboxPage (spec search/007)', () => {
       .toHaveAttribute('href', '/map?statuses=VALIDATED&priority=HIGH')
   })
 
-  it('el técnico no ve el enlace al mapa (spec frontend/018, criterio 14)', async () => {
+  it('el técnico también ve el enlace al mapa (spec frontend/021, criterio 18)', async () => {
     optionsRespond()
     inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
     renderApp('/inbox', 'TECHNICIAN')
 
     expect(await screen.findByRole('link', { name: /Farola apagada en Larios/ })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Ver en el mapa' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver en el mapa' })).toHaveAttribute('href', '/map')
   })
 
   it('ordena por las más recientes, lo guarda en la URL y no lo cuenta como filtro (spec search/011, criterio 8)', async () => {
@@ -552,5 +552,19 @@ describe('InboxPage (spec search/007)', () => {
     await waitFor(() => expect(within(select).getAllByRole('option').map(option => option.textContent))
       .toEqual(['Todos mis departamentos', 'Alumbrado público', 'Vía pública']))
     expect(requests[0].get('departmentId')).toBe('4')
+  })
+})
+
+describe('Número de reportes en la bandeja (spec frontend/023)', () => {
+  it('criterio 25: cada incidencia lee cuántos tiene, también si es uno', async () => {
+    optionsRespond()
+    inboxRespond(() => HttpResponse.json({
+      items: [INCIDENT, { ...INCIDENT, id: 43, title: 'Bache en Alameda', reportCount: 2 }], nextPageToken: null,
+    }))
+    renderApp('/inbox', 'TECHNICIAN')
+
+    expect(await screen.findByRole('link', { name: /Farola apagada en Larios/ }))
+      .toHaveTextContent(/Alumbrado público · Creada .+ · 1 reporte(?!s)/)
+    expect(screen.getByRole('link', { name: /Bache en Alameda/ })).toHaveTextContent(/· 2 reportes/)
   })
 })

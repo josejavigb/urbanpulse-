@@ -283,17 +283,17 @@ describe('MyIncidentsPage (spec frontend/005)', () => {
   })
 
   it.each<Role>(['OPERATOR', 'TECHNICIAN'])(
-    'el personal (%s) ve el aviso de acceso denegado, sin consultar el listado ciudadano, y "Ir a mi área" le lleva a la bandeja (criterio 7; spec frontend/019, criterio 8)',
+    'el personal (%s) ve el aviso de acceso denegado, sin consultar el listado ciudadano, y "Ir a mi área" le lleva al panel (criterio 7; spec frontend/019, criterio 8, y frontend/021, criterio 19)',
     async role => {
       const incidents = incidentsRespond({ items: [FAROLA], nextPageToken: null })
       const categories = categoriesRespond()
-      const inboxRequests: URLSearchParams[] = []
+      const indicatorRequests: URLSearchParams[] = []
       server.use(
         http.get('*/api/v1/departments', () => HttpResponse.json([])),
         http.get('*/api/v1/search/districts', () => HttpResponse.json([])),
-        http.get('*/api/v1/search/incidents', ({ request }) => {
-          inboxRequests.push(new URL(request.url).searchParams)
-          return HttpResponse.json({ items: [], nextPageToken: null })
+        http.get('*/api/v1/search/indicators', ({ request }) => {
+          indicatorRequests.push(new URL(request.url).searchParams)
+          return HttpResponse.json({ totals: {}, byStatus: [], byCategory: [], byPriority: [], byDistrict: [], series: [] })
         }),
       )
       const router = renderApp('/incidents', role)
@@ -301,12 +301,12 @@ describe('MyIncidentsPage (spec frontend/005)', () => {
       expect(await screen.findByRole('heading', { level: 1, name: 'Acceso denegado' })).toBeInTheDocument()
       expect(incidents.requests).toHaveLength(0)
       await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
-      expect(await screen.findByRole('heading', { level: 1, name: 'Bandeja' })).toBeInTheDocument()
-      expect(router.state.location.pathname).toBe('/inbox')
+      expect(await screen.findByRole('heading', { level: 1, name: 'Panel' })).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/panel')
       expect(incidents.requests).toHaveLength(0)
       await waitFor(() => {
         expect(categories.calls).toBe(1)
-        expect(inboxRequests).toHaveLength(1)
+        expect(indicatorRequests).toHaveLength(1)
       })
     },
   )

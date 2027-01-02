@@ -30,3 +30,8 @@ export function relativeTime(instant: string | Date, now: Date = new Date()): st
 export function exactDateTime(instant: string): string {
   return dateAndTime.format(new Date(instant))
 }
+
+/** Cuántos reportes tiene una incidencia, para el personal (spec frontend/023). */
+export function reportsLabel(count: number): string {
+  return `${count} ${count === 1 ? 'reporte' : 'reportes'}`
+}

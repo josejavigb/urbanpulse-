@@ -35,8 +35,8 @@ describe('Entrar', () => {
 
   it.each<[Role, string, string]>([
     ['CITIZEN', '/incidents', 'Mis incidencias'],
-    ['OPERATOR', '/inbox', 'Bandeja'],
-    ['TECHNICIAN', '/inbox', 'Bandeja'],
+    ['OPERATOR', '/panel', 'Panel'], // spec frontend/021, criterio 19
+    ['TECHNICIAN', '/panel', 'Panel'],
     ['ADMIN', '/admin', 'Administración'],
     ['AUDITOR', '/audit-logs', 'Auditoría'], // spec frontend/019, criterio 1
   ])('%s entra, guarda el token y va a %s', async (role, path, screenName) => {

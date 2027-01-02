@@ -1,5 +1,5 @@
 ---
-estado: aprobada
+estado: implementada
 modulo: frontend
 rf: [RF06, RF16]
 autor: Fernando Pinilla Molina
@@ -21,7 +21,7 @@ Son dos entregas, cada una con su PR y su plan:
 | Entrega | Qué se puede hacer | Qué necesita | Plan | Issue |
 |---|---|---|---|---|
 | 1 | Ver los reportes de una incidencia y separar uno | Nada más: `GET /incidents/{id}/reports` y `:split` ya están en `develop` | [plan.md](plan.md) | `Refs #390` |
-| 2 | Unir desde los posibles duplicados de la bandeja | `POST /search/duplicates/{candidateId}:merge` (Javi) y el paso de `lifecycle` a la incidencia vigente (José, deuda D-35 de `incidents`) | [plan-entrega-2.md](plan-entrega-2.md) | `Closes #390` |
+| 2 | Unir desde los posibles duplicados de la bandeja, y ver el número de reportes en la bandeja y en el mapa | `POST /search/duplicates/{candidateId}:merge` (Javi) y el paso de `lifecycle` a la incidencia vigente (José, deuda D-35 de `incidents`) | [plan-entrega-2.md](plan-entrega-2.md) | `Closes #390` |
 
 Fuera de alcance:
 
@@ -29,7 +29,6 @@ Fuera de alcance:
 - Lo que ve el ciudadano: su detalle y «Mis incidencias» ya funcionan por reporte.
 - Decir de qué reporte es cada foto o cada comentario: la API no lo devuelve.
 - Unir dos incidencias que `search` no ha propuesto como posible duplicado.
-- El número de reportes en la bandeja y en el mapa: es de `search`, y su API todavía no lo da.
 - Guardar el motivo de la separación (decisión 5).
 
 ## Decisiones de diseño
@@ -48,6 +47,7 @@ Fuera de alcance:
    - **Desde el 2026-12-29 lo dice el servidor**, con `CommentResponse.fromReporter` (deuda D-F7): la web ya no usa la lista de reportes para esto, y «Personal o persona que reportó» desaparece.
 8. **Al unir, el operador elige cuál se queda y no hay ninguna marcada.** Es una decisión con consecuencias: la otra desaparece de la bandeja y del mapa. Se muestran el título y el estado de las dos para poder elegir.
 9. **«Confirmar duplicado» se mantiene junto a «Unir».** Sirve cuando las dos ya están asignadas y no se pueden unir. Tiene un límite: la lista solo trae candidatos pendientes, así que uno confirmado ya no se puede unir desde la web después de recargar. Se arregla en `search` (ver «Impacto»).
+10. **El número de reportes sale siempre en la bandeja y en el mapa, también «1 reporte»,** con las mismas palabras que el detalle (decisión 1). Pintarlo se acordó con Javi (Q-1 de la [spec `search/016`](../../search/016-unir-desde-el-candidato/spec.md)); `reportCount` lo da la API desde la [spec `incidents/020`](../../incidents/020-reportes-en-bandeja-y-mapa/spec.md).
 
 ## Diseño visual
 
@@ -150,11 +150,17 @@ Bandeja a 360 px, con un candidato abierto (entrega 2):
     - la absorbida desaparece de la bandeja sin perder los filtros ni las páginas cargadas;
     - se lee «Incidencias unidas.», con un enlace a la que se queda. El mensaje se ve aunque la tarjeta desde la que se unió sea la que desaparece.
 19. Dada la unión, cuando se abre la incidencia que se queda, entonces su detalle muestra los reportes de los dos ciudadanos (criterio 1).
-20. Dado un 409, un 404 o un fallo de conexión al unir, entonces la pantalla explica el motivo y conserva la elección. Las reglas de la clave son las del criterio 11.
-21. Dado un error al leer una de las dos incidencias, entonces se puede reintentar y no se puede unir hasta tener las dos.
+20. Dado un 409, un 404 o un fallo de conexión al unir, entonces la pantalla explica el motivo y conserva la elección. Las reglas de la clave son las del criterio 11. Tras `DUPLICATE_CANDIDATE_NOT_MERGEABLE` o `INCIDENT_NOT_FOUND`, el aviso lleva «Volver a cargar los candidatos», que cierra el formulario y los pide otra vez.
+21. Dado un error al leer una de las dos incidencias, entonces se puede reintentar y no se puede unir hasta tener las dos. Si es `INCIDENT_NOT_FOUND`, reintentar no serviría: en lugar de «Reintentar» está «Volver a cargar los candidatos».
 22. Dado un candidato que se acaba de confirmar, cuando sigue en pantalla, entonces todavía ofrece «Unir». Uno rechazado, no.
 23. Dado un `TECHNICIAN`, un `ADMIN` o un `CITIZEN`, entonces no ve los candidatos ni «Unir», como hasta ahora (spec [`frontend/009`](../009-gestion-de-duplicados-en-bandeja/spec.md)).
 24. Los criterios 13, 15 y 16 valen también para unir.
+
+**Número de reportes en la bandeja y en el mapa**
+
+25. Dado un `OPERATOR`, un `TECHNICIAN` o un `ADMIN`, cuando abre la bandeja, entonces cada incidencia lee su número de reportes al final de la línea de la categoría y la fecha: «Alumbrado · Creada hace 2 h · 2 reportes». Con uno, «1 reporte».
+26. Dado el personal en el mapa, también el del panel (spec [`frontend/021`](../021-panel-de-operacion/spec.md)), cuando mira la «Lista de lo que se ve», entonces de cada incidencia lee «Validada · Media · 2 reportes»; y cuando selecciona una, su tarjeta lee «Creada hace 2 h · 2 reportes». Con uno, «1 reporte».
+27. Dada una unión cuya superviviente está en la lista de la bandeja, sea la de la tarjeta desde la que se unió o la relacionada, cuando termina, entonces su tarjeta lee el número de reportes que devuelve la unión, sin volver a pedir la lista.
 
 ## Contrato (ADR-0008)
 
@@ -165,7 +171,8 @@ No cambia. Se usan los tipos generados desde `docs/api/openapi.json`.
 | 1 | `GET /api/v1/incidents/{id}` | los de hoy | — | `IncidentResponse`, con `reportCount` para el personal |
 | 1 | `GET /api/v1/incidents/{id}/reports?pageSize=100` | OPERATOR, TECHNICIAN, ADMIN | — | `CursorPage<IncidentReportResponse>` |
 | 1 | `POST /api/v1/incidents/{id}:split` | OPERATOR | `SplitIncidentRequest` + `Idempotency-Key` | `IncidentSplitResponse` |
-| 2 | `POST /api/v1/search/duplicates/{candidateId}:merge` | OPERATOR | `survivorIncidentId` + `Idempotency-Key` | La define Javi. La web solo necesita saber que ha ido bien |
+| 2 | `POST /api/v1/search/duplicates/{candidateId}:merge` | OPERATOR | `survivorIncidentId` + `Idempotency-Key` | `MergeCandidateResponse` (spec `search/016`). La web usa `survivorIncidentId` y `reportCount` |
+| 2 | `GET /api/v1/search/incidents` y `GET /api/v1/search/map-incidents` | los de hoy | — | Las de hoy, con `reportCount` en cada incidencia |
 
 ### Textos de los errores
 
@@ -178,12 +185,12 @@ Se eligen por `code`, nunca por el texto del servidor. «Actualizar» indica si 
 | 1 y 2 | 409 `INCIDENT_LOCKED` | El común: otra persona la ha cambiado mientras tanto | Sí, en el detalle |
 | 1 y 2 | 409 `IDEMPOTENCY_KEY_REUSED` | «Ya se había hecho. El primer envío sí llegó, con otros datos. Actualiza para ver el resultado.» | Sí, en el detalle |
 | 1 y 2 | 409 `IDEMPOTENCY_KEY_IN_PROGRESS` | «El envío anterior sigue en curso. Espera unos segundos y vuelve a intentarlo.» | No |
-| 1 y 2 | 404 `INCIDENT_NOT_FOUND` | «No encontramos la incidencia. Puede que se haya unido a otra.» | No |
+| 1 y 2 | 404 `INCIDENT_NOT_FOUND` | «No encontramos la incidencia. Puede que se haya unido a otra.» | No. En la bandeja, «Volver a cargar los candidatos» |
 | 2 | 409 `INCIDENT_NOT_MERGEABLE` | «No se pueden unir así. La que desaparece tiene que estar reportada o validada, y la que se queda no puede estar cerrada ni rechazada. Prueba a quedarte con la otra.» | No |
-| 2 | 409 `DUPLICATE_CANDIDATE_ALREADY_DECIDED` | «Este candidato ya se había rechazado. Vuelve a cargar los candidatos.» | No |
-| 1 y 2 | 403, 422, 500 y sin conexión | Los comunes de `messageFor` | No |
+| 2 | 409 `DUPLICATE_CANDIDATE_NOT_MERGEABLE` | «Este candidato ya no se puede unir: se rechazó, o una de las dos incidencias ya se ha unido. Vuelve a cargar los candidatos.» | No: lleva «Volver a cargar los candidatos» |
+| 1 y 2 | 403, 422, 500, 404 `DUPLICATE_CANDIDATE_NOT_FOUND` y sin conexión | Los comunes de `messageFor` | No |
 
-En la bandeja, en lugar de «Actualizar incidencia» está «Reintentar candidatos», que ya existe.
+En la bandeja no hay «Actualizar incidencia»: los avisos de `DUPLICATE_CANDIDATE_NOT_MERGEABLE` y de `INCIDENT_NOT_FOUND` llevan «Volver a cargar los candidatos», también cuando el segundo sale al abrir el formulario.
 
 ## Límites conocidos
 
@@ -218,13 +225,17 @@ Cada fila la revisa su dueño. No se cambia nada suyo que no esté aquí.
 | | 1 | `features/lifecycle/StaffActionPanel.test.tsx` | El texto que esperan cuatro casos |
 | | 1 | `docs/specs/lifecycle/027-rechazar-devolver-y-cerrar/spec.md` | Una nota que enlaza la decisión 6 |
 | **Javi** (P4) | 2 | `features/search/inbox/DuplicateCandidates.tsx` | El botón «Unir» y el formulario |
-| | 2 | `features/search/inbox/InboxPage.tsx` | Quitar la absorbida y mostrar el resultado |
+| | 2 | `features/search/inbox/InboxPage.tsx` | Quitar la absorbida, mostrar el resultado y pintar el número de reportes |
+| | 2 | `features/search/map/MapExplorer.tsx` | El número de reportes en la lista y en la tarjeta |
+| | 2 | `InboxPage.test.tsx` y `MapPage.test.tsx` | Casos nuevos del número de reportes; los que hay no cambian |
 | | 2 | `features/search/inbox/inboxApi.ts` e `inbox.css` | La llamada y el estilo de la elección |
 | **Juanjo** (P5) | 1 | `features/incidents/detail/`: `IncidentDetailPage.tsx`, `IncidentComments.tsx`, `IncidentHistory.tsx`, `detailActorLabel.ts`, `detailApi.ts` e `incident-detail.css` | La tarjeta, el número y el nombre de los autores |
 | | 1 | En la misma carpeta, `IncidentActions.test.tsx` e `IncidentIntervention.test.tsx` | El texto que esperan |
 | **Nacho** (P1) | 1 | `api/client.ts` y `client.test.ts` | `apiFetch` admite cabeceras |
 
-Los ficheros nuevos son de Fernando: `features/incidents/detail/IncidentReports.tsx`, `lib/idempotencyKey.ts` y, en la carpeta de Javi, `features/search/inbox/MergeForm.tsx`.
+Los ficheros nuevos son de Fernando: `features/incidents/detail/IncidentReports.tsx`, `lib/idempotencyKey.ts` y, en la carpeta de Javi, `features/search/inbox/MergeForm.tsx` con sus tests, `inboxApi.test.ts` y `MergeDuplicate.test.tsx`. La entrega 2 añade además el texto «N reportes» en `lib/format.ts` y, en `lib/idempotencyKey.ts`, los avisos que comparten separar y unir.
+
+Lo que sigue se pidió antes de la entrega 2. El 2027-01-01 está en `develop` (#427, #423 y #385), salvo los confirmados en la lista (deuda de `frontend`).
 
 **Lo que hace falta de Javi antes de la entrega 2**, en su spec de `:merge`:
 
@@ -239,8 +250,8 @@ Los ficheros nuevos son de Fernando: `features/incidents/detail/IncidentReports.
 - `[CONFIRMADO]` El contrato de `:split` y de la lista de reportes es el de `develop` (#407).
 - `[CONFIRMADO]` `:merge` recibe `survivorIncidentId` e `Idempotency-Key`, y une desde `PENDING` y `CONFIRMED`; desde `REJECTED`, 409 (Javi, #197, 2026-12-20).
 - `[CONFIRMADO]` Fernando hace las pantallas y Javi revisa la parte de la bandeja (#390).
-- `[INFERIDO]` El 409 de un candidato rechazado usa `DUPLICATE_CANDIDATE_ALREADY_DECIDED`, el código que ya existe. Se comprueba en el paso 1 de la entrega 2.
-- `[INFERIDO]` Unir no pide motivo en la web: no está en el contrato acordado. Si Javi lo añade, se cambia la spec antes de empezar.
+- `[CONFIRMADO]` `:merge` responde 409 `DUPLICATE_CANDIDATE_NOT_MERGEABLE` a un candidato rechazado, obsoleto o ya unido quedándose la otra (spec `search/016`, criterio 3).
+- `[CONFIRMADO]` `:merge` admite un `reason` opcional, de hasta 500 caracteres (spec `search/016`). La web no lo pide ni lo envía (Fernando, 2027-01-01).
 - `[INFERIDO]` Una incidencia no pasa de 100 reportes. Si pasa, los demás se cargan con «Cargar más reportes».
 
 ## Preguntas abiertas

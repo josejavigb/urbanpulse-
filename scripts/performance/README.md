@@ -37,6 +37,8 @@ El perfil `app` también arranca `audit-service`, así que hace falta `AUDIT_SER
 
 Se mide con `URBANPULSE_AUDIT_MODE=remote`, el valor por defecto en Docker Compose, y con `audit-service` levantado, que es como funciona la aplicación. `local` solo sirve como condición extra para ver cuánto cuesta el envío: se pone `{"urbanpulse":{"audit":{"mode":"local"}}}` en el `springApplicationJson` de la condición, que el kit guarda en `meta.json`.
 
+**Estadísticas de PostgreSQL.** Las de cada tabla (lecturas secuenciales y por índice) son de cada base, así que `run.sh` apunta `postgres-exporter` a la que mide (`urbanpulse_bench`) antes de la primera repetición y lo deja así. Para volver a ver la de desarrollo: `docker compose --profile observability up -d postgres-exporter`. Con un `run.sh` anterior a este cambio, como el de la `v0.2.1`, hazlo a mano antes de medir: `DB_NAME=urbanpulse_bench docker compose --profile observability up -d --no-deps --force-recreate postgres-exporter`.
+
 **Git Bash en Windows.** `run.sh` exporta `MSYS_NO_PATHCONV=1` al empezar: sin ello, Git Bash convierte `/scripts/...` en `C:/Program Files/Git/scripts/...` al llamar a Docker y k6 termina con 255 en la primera operación. En Linux y macOS no hace nada. Si lanzas `docker compose run` a mano desde Git Bash, expórtala tú.
 
 `run.sh <experimento> [repeticiones=3] [--condition base] [--size 10000] [--only op1,op2] [--idle-timeout 300] [--no-build]`.

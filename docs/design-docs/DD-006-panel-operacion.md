@@ -165,6 +165,8 @@ flowchart LR
 - **`/inbox`**: la bandeja de siempre.
 - **Filtros compartidos en la URL** (`?statuses=…&categoryId=…&createdFrom=…&createdTo=…&districtId=…`, con los mismos nombres que la API): las tres pantallas los leen y los escriben. El panel envía siempre `statuses` explícitos, porque sin valor significan cosas distintas en la bandeja y en el mapa, y el mapa oculta el filtro de departamento, que no admite; así que se conservan al ir al detalle y volver, se pueden compartir y sobreviven a una recarga (V1-07).
 - **En el móvil (360 px)**, el panel alterna "Indicadores", "Mapa" y "Lista" con pestañas, en vez de ponerlos lado a lado.
+
+> Nota (2026-12-29, spec `frontend/021`): el panel lleva dentro el mapa y, al lado, la lista de lo que se ve en la zona. La bandeja completa se abre con "Ver en la bandeja" y los mismos filtros. En el móvil son dos pestañas, "Indicadores" y "Mapa y lista", porque la lista depende de la zona del mapa.
 - **Mapa:**
   - pide `limit=500` cuando el mapa deja de moverse (`moveend`), nunca durante el movimiento, y descarta la respuesta si ya hay otra petición más nueva;
   - por debajo de un zoom mínimo, la zona supera los 0,5° y no se consulta: se pide acercar el mapa;
