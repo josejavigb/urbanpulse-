@@ -2,12 +2,12 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
+| Estado | Aceptado (validado por el profesor el 1 de diciembre; ADR derivado: [ADR-0029](../architecture/adrs/0029-separar-el-reporte-del-ciudadano-de-la-incidencia-operativa.md), aceptado el 2026-12-20) |
 | Autoría | Fernando Pinilla Molina |
-| Fecha / última revisión | 2026-11-27 / 2026-12-01 |
+| Fecha / última revisión | 2026-11-27 / 2027-01-01 |
 | Iteración | Segunda iteración: F3 y trazabilidad R2 |
 | Revisores | Javi, José y Nacho (revisión del equipo terminada en la PR #212); validado por el profesor en la sesión del 1 de diciembre (versión preliminar entregada en el Campus Virtual el 30 de noviembre) |
-| Enlaces | [Issue #190](https://github.com/josejavigb/urbanpulse-/issues/190) · [Plantilla](plantilla.md) · [Reparto](../reparto.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) |
+| Enlaces | [Issue #190](https://github.com/josejavigb/urbanpulse-/issues/190) · [Plantilla](plantilla.md) · [Reparto](../reparto.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) · [ADR-0029](../architecture/adrs/0029-separar-el-reporte-del-ciudadano-de-la-incidencia-operativa.md) · Specs [incidents/018](../specs/incidents/018-reportes-e-incidencia-operativa/spec.md), [incidents/020](../specs/incidents/020-reportes-en-bandeja-y-mapa/spec.md), [search/016](../specs/search/016-unir-desde-el-candidato/spec.md), [lifecycle/029](../specs/lifecycle/029-avisar-a-todos-los-reportantes/spec.md) y [frontend/023](../specs/frontend/023-unir-y-separar-reportes/spec.md) · [Actualización #233](https://github.com/josejavigb/urbanpulse-/issues/233) |
 
 ## 1. Resumen ejecutivo
 
@@ -148,6 +148,8 @@ Medir uniones, conflictos, separaciones y errores de entrega sin incluir datos p
 
 Los ADR [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md) y [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md) siguen vigentes. Revisar también [ADR-0014](../architecture/adrs/0014-permitir-que-search-consulte-las-asignaciones-de-lifecycle.md) y [ADR-0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) porque la búsqueda cruza asignaciones y contexto por ID de incidencia operativa.
 
+Las dos primeras decisiones quedan registradas en el [ADR-0029](../architecture/adrs/0029-separar-el-reporte-del-ciudadano-de-la-incidencia-operativa.md) (§12).
+
 ## 9. Plan de implementación y migración
 
 1. Tras aprobación, acordar specs y planes por bloque, contratos y pruebas con sus responsables.
@@ -187,8 +189,17 @@ Son verificaciones futuras, no resultados ejecutados. Tests unitarios, web, Test
 - **Comentarios de revisión:** Javi aprobó el modelo A+D y propuso recuentos y tratamiento de candidatos. José precisó unión, asignación, reapertura y avisos. Nacho revisó UUID, rutas, bloqueo y dependencias. [Discusión de la PR #212](https://github.com/josejavigb/urbanpulse-/pull/212).
 - **Resolución de Q-1.** José confirmó que la incidencia separada empieza en `REPORTED` y sin técnico. El 29/11 se incorporaron al contrato y a las pruebas la entrada inicial, la consulta del historial en el origen, el aviso al reportante separado y la confirmación o reapertura por cualquier reportante vinculado (§§7.2–7.4 y 10). José lo confirmó al aprobar la PR #212.
 - **Validación del profesor (1 de diciembre):** le vale HTTP con *outbox*, pide un contenedor para cada base de datos (DD-001) y la entrega final es a principios de enero. No revisa el detalle de cada DD; las demás preguntas las decide el equipo.
-- **Decisiones registradas:** ninguna todavía; los ADR de la sección 8 se escriben ahora, tras la validación del 1 de diciembre.
-- **Diferencias observadas tras implementar (2026-12-29):** la incidencia separada empieza sin historial, sin la entrada inicial que describen §§7.2 a 7.4 y 10. La auditoría une las dos por su UUID, y el motivo del operador no se guarda (deuda D-38 de [`incidents`](../specs/incidents/deuda-tecnica.md)). Los destinatarios de un aviso se leen al crearlo, no al producirse el cambio (spec [`lifecycle/029`](../specs/lifecycle/029-avisar-a-todos-los-reportantes/spec.md)).
+- **Resolución:** Aceptado. La revisión del equipo terminó en la PR #212, el profesor lo validó el 1 de diciembre y su ADR derivado está aceptado.
+- **Decisiones registradas:** [ADR-0029](../architecture/adrs/0029-separar-el-reporte-del-ciudadano-de-la-incidencia-operativa.md) (aceptado el 2026-12-20): la alternativa A con D. Cada alta crea un reporte (tabla `reports`) con el id de la incidencia con la que nació, y la unión la decide siempre un operador. El UUID de la incidencia operativa es el del [ADR-0018](../architecture/adrs/0018-uuid-estable-de-la-incidencia-junto-al-id-numerico.md), que sale del DD-001.
+- **Diferencias observadas tras implementar (revisado el 2027-01-01 contra develop):**
+  - **Rutas de unir y separar.** No existe `/operational-incidents/{id}`. Unir es `POST /api/v1/search/duplicates/{candidateId}:merge`, con `survivorIncidentId`, `Idempotency-Key` y un motivo opcional (§7.2 pedía 422 si venía vacío), desde un candidato `PENDING` o `CONFIRMED`; el operador elige la superviviente entre las dos del candidato, que pasa a `MERGED` (spec [`incidents/018`](../specs/incidents/018-reportes-e-incidencia-operativa/spec.md), decisiones 5 y 6, y spec [`search/016`](../specs/search/016-unir-desde-el-candidato/spec.md)). Separar es `POST /api/v1/incidents/{id}:split`, con `reportId` y el motivo, obligatorio. Ninguna de las dos respuestas lleva el `eventId`, y la de unir tampoco los UUID: devuelve el candidato, los dos ids y `reportCount`.
+  - **Lista de reportes para el personal.** Se añadió `GET /api/v1/incidents/{id}/reports`, que no estaba en §7.2: sin ella el operador no sabe qué `reportId` separar (spec `incidents/018`, criterio 18). `reportCount` sale en el detalle del personal y, desde la spec [`incidents/020`](../specs/incidents/020-reportes-en-bandeja-y-mapa/spec.md), en la bandeja y el mapa; el ciudadano no lo ve.
+  - **Historial y motivo.** La incidencia separada empieza sin historial, sin la entrada inicial que describen §§7.2 a 7.4 y 10. La auditoría une las dos por su UUID. El motivo de separar no se guarda en ningún sitio, y el de unir solo queda en el candidato (`decisionReason`, spec `search/016`); ninguno viaja en los eventos ni en la auditoría (deuda D-38 de [`incidents`](../specs/incidents/deuda-tecnica.md)).
+  - **Absorbida.** No tiene estado propio: guarda `merged_into_id`, deja de salir en la bandeja, el mapa y los candidatos, y la máquina de estados de P3 no cambia ([ADR-0029](../architecture/adrs/0029-separar-el-reporte-del-ciudadano-de-la-incidencia-operativa.md)). Lo que aportó el personal en ella se queda allí y no se ve desde la superviviente (deuda D-37). La cuota de adjuntos cuenta por incidencia operativa, no por reporte (deuda D-40).
+  - **Candidatos.** Además de confirmar el de la unión, `search` cierra como `OBSOLETE` los que tenían a la absorbida. Al separar no reevalúa los pares antiguos: busca duplicados de la incidencia nueva como si se acabara de crear, sin proponer la de origen (spec `search/016`, criterio 11).
+  - **Separada sin `IncidentCreated`.** La incidencia nueva no publica `IncidentCreated`; el panel, los duplicados y el contexto urbano la atienden escuchando `IncidentReportSplit` (specs `search/016` y [`urbancontext/014`](../specs/urbancontext/014-entrega-contexto/spec.md)).
+  - **Avisos.** Los destinatarios de un aviso se leen al crearlo, no al producirse el cambio, y quien tiene dos reportes en la misma incidencia recibe un aviso con el enlace al de menor id (spec [`lifecycle/029`](../specs/lifecycle/029-avisar-a-todos-los-reportantes/spec.md)). Al ciudadano no se le avisa de que su reporte se ha unido a otro.
+  - **Pantallas.** Las dos están en develop (spec [`frontend/023`](../specs/frontend/023-unir-y-separar-reportes/spec.md), #390): ver y separar reportes desde el detalle (entrega 1) y unir desde los posibles duplicados de la bandeja (entrega 2, PR #451). Límite conocido: «Unir» solo se ofrece en los candidatos pendientes o en el que se acaba de confirmar, así que un candidato ya confirmado no se puede unir desde la web después de recargar (deuda D-F8 de [`frontend`](../specs/frontend/deuda-tecnica.md)).
 
 ## Checklist de aprobación
 
@@ -199,4 +210,4 @@ Son verificaciones futuras, no resultados ejecutados. Tests unitarios, web, Test
 - [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [x] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [x] Riesgos y cuestiones abiertas explícitos.
-- [x] Revisión técnica realizada, ADR enlazados cuando corresponde (los de la sección 8 se escriben ahora, tras la validación del 1 de diciembre).
+- [x] Revisión técnica realizada, ADR enlazados cuando corresponde (ADR-0029, §8 y §12).
