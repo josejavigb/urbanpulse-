@@ -2,12 +2,12 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
+| Estado | Aceptado (validado por el profesor el 1 de diciembre; ADR derivados: [ADR-0028](../architecture/adrs/0028-subir-adjuntos-con-reserva-idempotencia-y-conciliacion.md), aceptado el 2026-12-08, y [ADR-0031](../architecture/adrs/0031-guardar-los-adjuntos-en-un-almacen-de-objetos-privado.md), aceptado el 2026-12-28) |
 | Autoría | Fernando Pinilla Molina |
-| Fecha / última revisión | 2026-11-29 / 2026-12-01 |
+| Fecha / última revisión | 2026-11-29 / 2027-01-01 |
 | Iteración | Segunda iteración: F2 y resiliencia Q7 |
 | Revisores | Nacho, José y Juanjo |
-| Enlaces | [Issue #191](https://github.com/josejavigb/urbanpulse-/issues/191) · [Plantilla](plantilla.md) · [Reparto](../reparto.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) |
+| Enlaces | [Issue #191](https://github.com/josejavigb/urbanpulse-/issues/191) · [Plantilla](plantilla.md) · [Reparto](../reparto.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) · [ADR-0028](../architecture/adrs/0028-subir-adjuntos-con-reserva-idempotencia-y-conciliacion.md) · [ADR-0031](../architecture/adrs/0031-guardar-los-adjuntos-en-un-almacen-de-objetos-privado.md) · Specs [`incidents/016`](../specs/incidents/016-subida-fiable-de-adjuntos/spec.md) y [`incidents/019`](../specs/incidents/019-almacen-externo-de-adjuntos/spec.md) · [Actualización #233](https://github.com/josejavigb/urbanpulse-/issues/233) |
 
 ## 1. Resumen ejecutivo
 
@@ -170,10 +170,20 @@ Son pruebas propuestas, no ejecutadas. La simulación de CI no demuestra disponi
 ## 12. Revisión y resultado
 
 - **Comentarios de revisión:** Nacho pidió corregir O1, comparar costes y acotar los reintentos. José propuso el almacén local en Compose, la reserva previa y la referencia de privacidad. [Discusión de la PR #213](https://github.com/josejavigb/urbanpulse-/pull/213).
-- **Resolución.** El 29/11 se corrigieron los enlaces y el cálculo de costes de S3 y se justificó la excepción a RQ-04. [Nacho](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104611239), [José](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104716611) y [Juanjo](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104797034) aprobaron la revisión técnica de `3db2277`. Juanjo revisó el contrato de reintento y el acceso desde el detalle. La revisión posterior precisa cómo recuperar el estado si se pierde la respuesta 202. El ensayo con dos instancias en Compose queda pendiente.
+- **Resolución.** Aceptado: validado por el profesor el 1 de diciembre y con sus dos ADR derivados aceptados. El 29/11 se corrigieron los enlaces y el cálculo de costes de S3 y se justificó la excepción a RQ-04. [Nacho](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104611239), [José](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104716611) y [Juanjo](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104797034) aprobaron la revisión técnica de `3db2277`. Juanjo revisó el contrato de reintento y el acceso desde el detalle. La revisión posterior precisa cómo recuperar el estado si se pierde la respuesta 202. El ensayo con dos instancias en Compose queda pendiente.
 - **Validación del profesor (1 de diciembre):** le vale HTTP con *outbox*, pide un contenedor para cada base de datos (DD-001) y la entrega final es a principios de enero. No revisa el detalle de cada DD; las demás preguntas las decide el equipo.
-- **Decisiones registradas:** ADR-0028 (subida con reserva, 2026-12-08) y [ADR-0031](../architecture/adrs/0031-guardar-los-adjuntos-en-un-almacen-de-objetos-privado.md) (almacén de objetos, 2026-12-28), que sustituye al ADR-0010.
-- **Diferencias observadas tras implementar:** no aplica; implementación pendiente.
+- **Decisiones registradas:** [ADR-0028](../architecture/adrs/0028-subir-adjuntos-con-reserva-idempotencia-y-conciliacion.md) (subida con reserva, 2026-12-08) y [ADR-0031](../architecture/adrs/0031-guardar-los-adjuntos-en-un-almacen-de-objetos-privado.md) (almacén de objetos, 2026-12-28), que sustituye al ADR-0010.
+- **Diferencias observadas tras implementar (revisado el 2027-01-01 contra develop):** la subida con reserva está implementada en la spec [`incidents/016`](../specs/incidents/016-subida-fiable-de-adjuntos/spec.md) y el almacén de objetos en la [`incidents/019`](../specs/incidents/019-almacen-externo-de-adjuntos/spec.md). Lo que cambió respecto al diseño:
+  - **`Idempotency-Key` opcional.** §7.2 la pide en cada subida, pero el servidor la acepta sin ella y el frontend todavía no la envía (deuda D-31 de [`incidents`](../specs/incidents/deuda-tecnica.md)). Sin la clave no hay reserva: un resultado incierto da 503 en lugar de 202, y reintentar es volver a subir el fichero desde el detalle. La reserva, el 202 con `Location` y la consulta `GET /api/v1/incidents/{id}/attachment-uploads/{idempotencyKey}` solo se usan con clave.
+  - **Reserva por incidencia, no por reporte.** La restricción única es `(uploader_id, incident_id, idempotency_key)`. Después de unir, dos subidas del mismo autor con la misma clave chocan, y la de la absorbida pierde la suya (deuda D-38).
+  - **Un 429 del almacén es un fallo definitivo** (503), no un resultado incierto como decía §7.4; lo incierto es el 409, un 5xx, el tiempo agotado o la conexión cortada (spec `incidents/019`, "Diseño").
+  - **Cuotas.** 10 adjuntos por incidencia y 200 MiB por usuario en 24 h, configurables (spec `incidents/016`). Con subidas simultáneas se pueden superar en una petición por subida (deuda D-15), y tras unir la cuota cuenta todos los reportes de la incidencia operativa (deuda D-40).
+  - **Saneado.** Solo se quitan los metadatos de las fotos JPEG y PNG (deuda D-17). Los vídeos conservan los suyos (deuda D-28), una foto cuya cabecera no se puede analizar se guarda tal cual (deuda D-30) y no hay antivirus (deuda D-29). El MP4 o MOV solo de audio sigue pasando (deuda D-16).
+  - **Sin migración de los adjuntos anteriores.** §9 proponía copiarlos al almacén. Se quedan en disco y se leen por su `storage_location`; volver a `LOCAL` es cambiar una variable ([ADR-0031](../architecture/adrs/0031-guardar-los-adjuntos-en-un-almacen-de-objetos-privado.md), deuda D-41).
+  - **Conexiones de la base de datos.** No estaba en el diseño: la subida y la descarga hablan con el almacén fuera de la transacción, para que un almacén colgado no agote el pool (spec `incidents/019`). Quedan dos caminos que sí esperan con la conexión: la conciliación y el borrado tras deshacer una subida sin clave (deuda D-43).
+  - **Descarga en memoria.** Cada descarga lee el objeto entero, hasta 20 MiB, antes de responder, para que un fallo del almacén sea un 503 y no una respuesta cortada (deuda D-42).
+  - **Pruebas.** §7.6 proponía disco y un proveedor simulado en el CI. El contrato del puerto se ejecuta además contra SeaweedFS con Testcontainers, y la caída del almacén se prueba parándolo, colgándolo y cortando su respuesta (deuda D-24).
+  - **Pendiente de comprobar:** el ensayo con dos instancias en Compose de §10 no está registrado, y los permisos y cuotas de Amazon S3 solo se comprueban en el despliegue (#247).
 
 ## Checklist de aprobación
 
@@ -184,4 +194,4 @@ Son pruebas propuestas, no ejecutadas. La simulación de CI no demuestra disponi
 - [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [x] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [x] Riesgos y cuestiones abiertas explícitos.
-- [x] Revisión técnica de `3db2277` realizada. ADR-0010 enlazado en §2.
+- [x] Revisión técnica de `3db2277` realizada. ADR-0010 enlazado en §2; ADR-0031 en §8, y ADR-0028 y ADR-0031 en §12.
