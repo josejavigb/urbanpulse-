@@ -19,9 +19,9 @@ const png = () => new File(['png'], 'visita.png', { type: 'image/png' })
 describe('Borrador de intervención', () => {
   it.each([
     { status: 503, code: 'ATTACHMENT_STORAGE_UNAVAILABLE', uncertain: false },
-    { status: 503, code: 'INTERNAL_ERROR', uncertain: true },
-    { status: 500, code: 'ATTACHMENT_STORAGE_UNAVAILABLE', uncertain: true },
-  ])('regression: distingue el rechazo confirmado del almacén de un resultado desconocido ($status/$code)', async ({ status, code, uncertain }) => {
+    { status: 503, code: 'INTERNAL_ERROR', uncertain: false },
+    { status: 500, code: 'ATTACHMENT_STORAGE_UNAVAILABLE', uncertain: false },
+  ])('regression: la evidencia con clave nunca queda como resultado sin confirmar ($status/$code)', async ({ status, code, uncertain }) => {
     const comment = vi.fn(() => HttpResponse.json({ id: 8 }, { status: 201 }))
     const upload = vi.fn(() => problem(status, code))
     server.use(http.post('*/api/v1/incidents/42/comments', comment), http.post('*/api/v1/incidents/42/attachments', upload))

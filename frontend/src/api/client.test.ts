@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { saveSession } from '../session/storage'
 import { server, startApiServer } from '../test/server'
-import { ApiError, apiFetch, fetchBlob, onUnauthorized } from './client'
+import { ApiError, apiFetch, apiFetchWithStatus, fetchBlob, onUnauthorized } from './client'
 
 startApiServer()
 
@@ -15,6 +15,15 @@ async function errorOf(promise: Promise<unknown>): Promise<ApiError> {
   }
   throw new Error('La petición no ha fallado')
 }
+
+describe('apiFetchWithStatus', () => {
+  it('un 202 devuelve su código y su cuerpo', async () => {
+    server.use(http.post('*/api/v1/incidents/1/attachments', () => HttpResponse.json({ status: 'PENDING' }, { status: 202 })))
+
+    expect(await apiFetchWithStatus('/api/v1/incidents/1/attachments', { method: 'POST' }))
+      .toEqual({ status: 202, body: { status: 'PENDING' } })
+  })
+})
 
 describe('apiFetch', () => {
   it('con sesión, manda el token en la cabecera Authorization', async () => {

@@ -4,7 +4,8 @@ import { relativeTime } from '../../../lib/format'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { Card } from '../../../ui/Card'
-import { ALLOWED_ATTACHMENT_TYPES, detailApi, errorMessage, type Attachment } from './detailApi'
+import { checkUpload, PENDING_UPLOAD, uploadAttachment } from './attachmentUpload'
+import { ALLOWED_ATTACHMENT_TYPES, errorMessage, type Attachment } from './detailApi'
 import { ListStatus } from './ListStatus'
 import { useCursorList } from './useCursorList'
 
@@ -49,23 +50,35 @@ export function IncidentAttachments({ incidentId, canContribute, onChanged }: {
   const [error, setError] = useState<unknown>()
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [pending, setPending] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const sending = useRef(false)
   const fieldId = useId()
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (sending.current) return
-    setSuccess(false); setError(undefined)
+    setSuccess(false); setError(undefined); setPending(false)
     if (!file) { setValidation('Selecciona una foto o un vídeo.'); return }
     if (!ALLOWED_ATTACHMENT_TYPES.includes(file.type)) { setValidation('Solo se admiten JPEG, PNG o MP4.'); return }
     if (!file.size || file.size > 20 * 1024 * 1024) { setValidation('El archivo debe tener contenido y ocupar como máximo 20 MB.'); return }
-    setValidation(undefined); sending.current = true; setSaving(true)
+    setValidation(undefined)
+    await run(uploadAttachment, file)
+  }
+  /** Envía el archivo o comprueba cómo terminó: las dos cosas responden igual. */
+  async function run(request: typeof uploadAttachment, chosen: File) {
+    if (sending.current) return
+    sending.current = true; setSaving(true); setError(undefined)
     try {
-      await detailApi.upload(incidentId, file)
+      const result = await request(incidentId, chosen)
+      setPending(result.kind === 'pending')
+      if (result.kind === 'pending') return
       setFile(undefined); if (input.current) input.current.value = ''
       setSuccess(true); list.reload()
-    } catch (failure) { setError(failure) }
-    finally { sending.current = false; setSaving(false) }
+    } catch (failure) {
+      setError(failure)
+      // Si la consulta no llega a responder (sin red o 5xx), la subida sigue pendiente y se puede volver a comprobar
+      if (failure instanceof ApiError && failure.status > 0 && failure.status < 500) setPending(false)
+    } finally { sending.current = false; setSaving(false) }
   }
   return <Card aria-labelledby="incident-attachments"><h2 id="incident-attachments">Fotos y vídeos</h2>
     <div className="id-gallery">{list.items.map(attachment => <AttachmentMedia key={attachment.id} attachment={attachment} />)}</div>
@@ -74,13 +87,15 @@ export function IncidentAttachments({ incidentId, canContribute, onChanged }: {
       <label htmlFor={fieldId}>Añadir foto o vídeo</label>
       <input ref={input} id={fieldId} type="file" accept="image/jpeg,image/png,video/mp4" disabled={saving}
         aria-invalid={!!validation} aria-describedby={`${fieldId}-help${validation ? ` ${fieldId}-error` : ''}`}
-        onChange={event => { setFile(event.target.files?.[0]); setValidation(undefined) }} />
+        onChange={event => { setFile(event.target.files?.[0]); setValidation(undefined); setPending(false) }} />
       <small id={`${fieldId}-help`}>JPEG, PNG o MP4 · máximo 20 MB por archivo.</small>
       {validation && <p id={`${fieldId}-error`} role="alert">{validation}</p>}
-      <Button type="submit" loading={saving}>Añadir archivo</Button>
+      <Button type="submit" loading={saving && !pending} disabled={saving}>Añadir archivo</Button>
     </form>}
     <div aria-live="polite">{success && <Alert tone="info" message={{ title: 'Archivo añadido.' }} />}
-      {error ? <Alert message={errorMessage(error)}>{error instanceof ApiError && error.status === 409 &&
+      {pending && file && <Alert tone="info" message={PENDING_UPLOAD}>
+        <Button variant="secondary" disabled={saving} onClick={() => void run(checkUpload, file)}>Comprobar</Button></Alert>}
+      {error ? <Alert message={errorMessage(error)}>{error instanceof ApiError && error.code === 'INCIDENT_NOT_ACCEPTING_ATTACHMENTS' &&
         <Button variant="secondary" onClick={onChanged}>Actualizar incidencia</Button>}</Alert> : null}
     </div>
   </Card>

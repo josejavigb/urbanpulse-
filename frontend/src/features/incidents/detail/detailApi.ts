@@ -1,6 +1,7 @@
 import { apiFetch } from '../../../api/client'
 import type { components } from '../../../api/generated/api'
 import { messageForError } from '../../../lib/errors'
+import { repeatableMessages } from '../../../lib/idempotencyKey'
 
 // La prioridad es nula hasta que el operador la fija (spec lifecycle/004); reportCount solo lo recibe el personal (spec incidents/018).
 export type Incident = Required<Omit<components['schemas']['IncidentResponse'], 'priority' | 'reportCount'>>
@@ -39,6 +40,13 @@ export function errorMessage(error: unknown) {
     INCIDENT_NOT_ACCEPTING_ATTACHMENTS: { title: 'Esta incidencia ya no admite archivos.', detail: 'Actualiza para ver su estado.' },
     PAYLOAD_TOO_LARGE: { title: 'El archivo supera los 20 MB.' },
     ATTACHMENT_TYPE_NOT_ALLOWED: { title: 'Elige una imagen JPEG, PNG o un vídeo MP4.' },
+    ATTACHMENT_QUOTA_EXCEEDED: { title: 'Has llegado al límite de archivos.', detail: 'Hay un máximo por incidencia y otro por día.' },
+    ATTACHMENT_UPLOAD_EXPIRED: { title: 'La subida anterior ha caducado.', detail: 'Vuelve a subir el archivo.' },
+    ATTACHMENT_UPLOAD_FAILED: { title: 'No se ha podido guardar el archivo.', detail: 'Puedes volver a intentarlo.' },
+    ATTACHMENT_UPLOAD_NOT_FOUND: { title: 'No consta esa subida.', detail: 'Vuelve a subir el archivo.' },
+    IDEMPOTENCY_KEY_IN_PROGRESS: repeatableMessages.IDEMPOTENCY_KEY_IN_PROGRESS,
+    // En un archivo, dos distintos con la misma huella: la clave ya se ha descartado
+    IDEMPOTENCY_KEY_REUSED: { title: 'No se ha podido enviar.', detail: 'Vuelve a intentarlo.' },
     INVALID_PAGE_TOKEN: { title: 'La lista ha cambiado.', detail: 'Vuelve a cargarla desde el principio.' },
   })
 }
@@ -54,9 +62,4 @@ export const detailApi = {
   split: (id: number, reportId: number, reason: string, key: string) => apiFetch<IncidentSplit>(`/api/v1/incidents/${id}:split`, {
     method: 'POST', body: { reportId, reason } satisfies components['schemas']['SplitIncidentRequest'], headers: { 'Idempotency-Key': key },
   }),
-  upload: (id: number, file: File) => {
-    const body = new FormData()
-    body.append('file', file)
-    return apiFetch<Attachment>(`/api/v1/incidents/${id}/attachments`, { method: 'POST', body })
-  },
 }

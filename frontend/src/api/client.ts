@@ -82,6 +82,12 @@ export async function apiFetch<T>(path: string, options: Options = {}): Promise<
   return await response.json() as T
 }
 
+/** Como apiFetch, con el código de estado: una subida con Idempotency-Key responde 201 (guardada) o 202 (pendiente). */
+export async function apiFetchWithStatus<T>(path: string, options: Options = {}): Promise<{ status: number; body: T }> {
+  const response = await send(path, options, 'application/json')
+  return { status: response.status, body: await response.json() as T }
+}
+
 /**
  * Descarga un fichero con el token de la sesión, por ejemplo una foto de una incidencia: un <img src> no puede
  * mandar la cabecera Authorization. Para mostrarlo, URL.createObjectURL(blob), y revokeObjectURL al desmontar.

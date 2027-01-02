@@ -95,6 +95,8 @@ describe('Subida de un adjunto: la clave', () => {
     [500, 'INTERNAL_ERROR'],
     [503, 'ATTACHMENT_STORAGE_UNAVAILABLE'],
     [409, 'IDEMPOTENCY_KEY_IN_PROGRESS'],
+    // La sesión ha caducado: el servidor no ha hecho nada, y la subida anterior pudo guardarse
+    [401, 'UNAUTHENTICATED'],
   ])('conserva la clave tras un %s %s', async (status, code) => {
     const keys = mockUpload(() => problem(status, code))
     await expect(uploadAttachment(42, file())).rejects.toMatchObject({ code })
