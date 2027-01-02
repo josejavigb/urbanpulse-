@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { File as NodeFile } from 'node:buffer'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -9,10 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderApp } from '../../../test/renderApp'
 import { renderWithSession } from '../../../test/renderWithSession'
 import { server, startApiServer } from '../../../test/server'
+import { resetUploadKeys } from '../detail/attachmentUpload'
+import { IncidentAttachments } from '../detail/IncidentAttachments'
 import { NewIncidentPage } from './NewIncidentPage'
 import { FIELD_TEXTS } from './newIncidentApi'
 
 startApiServer()
+beforeEach(() => resetUploadKeys())
 
 // El mapa real necesita un navegador: aquí solo se comprueba que la página lo monta
 const leaflet = vi.hoisted(() => ({ mapHandlers: {} as Record<string, (e: unknown) => void> }))
@@ -250,6 +253,7 @@ describe('Nueva incidencia: envío y subidas', () => {
   function mockCreate(upload: (name: string) => Response | Promise<Response> = () => HttpResponse.json({ id: 1 }, { status: 201 })) {
     const bodies: Record<string, unknown>[] = []
     const uploads: string[] = []
+    const keys: (string | null)[] = []
     server.use(
       http.get('*/api/v1/categories', () => HttpResponse.json(CATEGORIES)),
       http.post('*/api/v1/incidents', async ({ request }) => {
@@ -259,10 +263,11 @@ describe('Nueva incidencia: envío y subidas', () => {
       http.post('*/api/v1/incidents/77/attachments', async ({ request }) => {
         const name = ((await request.formData()).get('file') as File).name
         uploads.push(name)
+        keys.push(request.headers.get('Idempotency-Key'))
         return upload(name)
       }),
     )
-    return { bodies, uploads }
+    return { bodies, uploads, keys }
   }
 
   beforeEach(async () => {
@@ -397,6 +402,81 @@ describe('Nueva incidencia: envío y subidas', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(`Incidencia creada. No se han podido subir: a.jpg (${reason}).`)
     expect(screen.queryByText(/DETALLE INTERNO/)).not.toBeInTheDocument()
     expect(bodies).toHaveLength(1)
+  })
+
+  const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+  const accepted = () => HttpResponse.json({ idempotencyKey: 'clave', status: 'PENDING' }, { status: 202 })
+
+  it('spec 024, criterio 1: cada subida lleva su propio Idempotency-Key UUID v4', async () => {
+    const { keys } = mockCreate()
+    const router = await renderPage()
+    await fillValid()
+    await pick(A(), B())
+
+    await user.click(submitButton())
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/incidents/77'))
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toMatch(UUID_V4)
+    expect(keys[1]).toMatch(UUID_V4)
+    expect(keys[1]).not.toBe(keys[0])
+  })
+
+  it('spec 024, criterio 10: un 202 se anota como pendiente de confirmar, no como fallo, y no navega solo', async () => {
+    const { uploads } = mockCreate(accepted)
+    const router = await renderPage()
+    await fillValid()
+    await pick(A())
+
+    await user.click(submitButton())
+
+    const button = await screen.findByRole('button', { name: 'Ver la incidencia' })
+    expect(document.body).toHaveTextContent('Incidencia creada.')
+    expect(document.body).toHaveTextContent('a.jpg (pendiente de confirmar)')
+    expect(document.body).not.toHaveTextContent('No se han podido subir')
+    expect(router.state.location.pathname).toBe('/incidents/new')
+    expect(uploads).toEqual(['a.jpg'])
+
+    await user.click(button)
+
+    expect(router.state.location.pathname).toBe('/incidents/77')
+  })
+
+  it('spec 024, criterio 10: con un 202 y un fallo, solo el fallido sale como no subido', async () => {
+    const { uploads } = mockCreate(name => name === 'b.png' ? accepted()
+      : name === 'c.mp4' ? problem(413, 'PAYLOAD_TOO_LARGE') : HttpResponse.json({ id: 1 }, { status: 201 }))
+    await renderPage()
+    await fillValid()
+    await pick(A(), B(), C())
+
+    await user.click(submitButton())
+
+    await screen.findByRole('button', { name: 'Ver la incidencia' })
+    expect(document.body).toHaveTextContent('No se han podido subir: c.mp4 (El archivo supera los 20 MB.)')
+    expect(document.body).toHaveTextContent('b.png (pendiente de confirmar)')
+    expect(document.body).not.toHaveTextContent(/No se han podido subir: b\.png/)
+    expect(uploads).toEqual(['a.jpg', 'b.png', 'c.mp4'])
+  })
+
+  it('spec 024, criterio 10: la foto que falla en el alta se reintenta en el detalle con la misma clave', async () => {
+    let fail = true
+    const { keys } = mockCreate(() => fail ? HttpResponse.error() : HttpResponse.json({ id: 1 }, { status: 201 }))
+    server.use(http.get('*/api/v1/incidents/77/attachments', () => HttpResponse.json({ items: [] })))
+    await renderPage()
+    await fillValid()
+    await pick(A())
+    await user.click(submitButton())
+    await screen.findByRole('button', { name: 'Ver la incidencia' })
+
+    cleanup()
+    fail = false
+    render(<IncidentAttachments incidentId={77} canContribute onChanged={() => undefined} />)
+    await pick(A())
+    await user.click(screen.getByRole('button', { name: 'Añadir archivo' }))
+
+    expect(await screen.findByText('Archivo añadido.')).toBeInTheDocument()
+    expect(keys[0]).toMatch(UUID_V4)
+    expect(keys[1]).toBe(keys[0])
   })
 
   it('un fallo al crear muestra un aviso genérico, conserva el formulario y permite reenviar', async () => {

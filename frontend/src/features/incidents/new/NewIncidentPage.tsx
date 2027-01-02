@@ -8,6 +8,7 @@ import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { SelectField } from '../../../ui/SelectField'
 import { TextField } from '../../../ui/TextField'
+import { uploadAttachment } from '../detail/attachmentUpload'
 import { detailApi, errorMessage } from '../detail/detailApi'
 import type { Category } from '../detail/detailApi'
 import { checkFile, EMPTY_LOCATION, fieldOf, INVALID_CATEGORY_TEXT, LATITUDE_ID, MAX_ATTACHMENTS, newIncidentApi, SERVER_FIELD_TEXTS, toRequest, TOO_MANY_FILES, validateForm } from './newIncidentApi'
@@ -23,11 +24,12 @@ export function NewIncidentPage() {
   const [categoriesFailed, setCategoriesFailed] = useState(false)
   const [files, setFiles] = useState<File[]>([])
   const [rejected, setRejected] = useState<{ name: string; reason: string }[]>([])
-  // 'editing' → 'sending' (alta y subidas) → 'done' (alta hecha, pero alguna subida falló)
+  // 'editing' → 'sending' (alta y subidas) → 'done' (alta hecha, pero alguna subida falló o sigue pendiente)
   const [phase, setPhase] = useState<'editing' | 'sending' | 'done'>('editing')
   const [progress, setProgress] = useState<{ current: number; total: number }>()
   const [createdId, setCreatedId] = useState<number>()
   const [failedUploads, setFailedUploads] = useState<{ name: string; reason: string }[]>([])
+  const [pendingUploads, setPendingUploads] = useState<string[]>([])
   const [submitError, setSubmitError] = useState<unknown>()
   const sending = useRef(false)
   const navigate = useNavigate()
@@ -92,21 +94,23 @@ export function NewIncidentPage() {
     }
     // Las subidas van de una en una; si una falla se anota y se sigue con la siguiente
     const failed: { name: string; reason: string }[] = []
+    const pending: string[] = []
     for (const [index, file] of files.entries()) {
       setProgress({ current: index + 1, total: files.length })
       try {
-        await detailApi.upload(id, file)
+        if ((await uploadAttachment(id, file)).kind === 'pending') pending.push(file.name)
       } catch (error) {
         failed.push({ name: file.name, reason: errorMessage(error).title })
       }
     }
-    if (failed.length === 0) {
+    if (failed.length === 0 && pending.length === 0) {
       navigate(`/incidents/${id}`, { replace: true })
       return
     }
     setProgress(undefined)
     setCreatedId(id)
     setFailedUploads(failed)
+    setPendingUploads(pending)
     setPhase('done')
   }
 
@@ -170,7 +174,10 @@ export function NewIncidentPage() {
         {progress && <p role="status">Subiendo {progress.current} de {progress.total}…</p>}
         {phase === 'done' && (
           <>
-            <Alert message={{ title: 'Incidencia creada.', detail: `No se han podido subir: ${failedUploads.map(item => `${item.name} (${item.reason})`).join(', ')}.` }} />
+            <Alert tone={failedUploads.length > 0 ? 'error' : 'info'} message={{ title: 'Incidencia creada.', detail: [
+              failedUploads.length > 0 && `No se han podido subir: ${failedUploads.map(item => `${item.name} (${item.reason})`).join(', ')}.`,
+              pendingUploads.length > 0 && `${pendingUploads.map(name => `${name} (pendiente de confirmar)`).join(', ')}.`,
+            ].filter(Boolean).join(' ') }} />
             <Button block onClick={() => navigate(`/incidents/${createdId}`)}>Ver la incidencia</Button>
           </>
         )}

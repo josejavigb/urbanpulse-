@@ -8,6 +8,7 @@ import { runAction } from '../../lifecycle/lifecycleApi'
 import { READ_BY } from '../../lifecycle/readers'
 import { ReasonForm } from '../../lifecycle/ReasonForm'
 import type { AvailableActions } from '../../lifecycle/useAvailableActions'
+import { PENDING_UPLOAD } from './attachmentUpload'
 import { errorMessage, type Incident } from './detailApi'
 import { IncidentResolutionForm } from './IncidentResolutionForm'
 import { useInterventionDraft } from './useInterventionDraft'
@@ -82,7 +83,7 @@ export function IncidentIntervention({ incident, userId, ready, available, onCha
               onChange={event => draft.changeFile(event.target.files?.[0])} />
             <small id={`${fieldId}-help`}>JPEG, PNG o MP4 · máximo 20 MB. Comentario y archivo se guardan por separado.</small>
             {draft.validation && <p id={`${fieldId}-error`} role="alert">{draft.validation}</p>}
-            <Button type="submit" loading={draft.busy}>{draft.commentSaved && draft.file ? 'Reintentar evidencia' : 'Guardar intervención'}</Button>
+            <Button type="submit" loading={draft.busy && !draft.pending}>{draft.commentSaved && draft.file ? 'Reintentar evidencia' : 'Guardar intervención'}</Button>
           </fieldset>
         </form>
         <div className="id-intervention-actions">
@@ -95,6 +96,8 @@ export function IncidentIntervention({ incident, userId, ready, available, onCha
       <div aria-live="polite">
         {blocked && <p role="status">Guarda o descarta el borrador antes de {blocked === 'resolve' ? 'registrar la resolución' : 'devolverla'}.</p>}
         {draft.message && <Alert tone="info" message={{ title: draft.message }} />}
+        {draft.pending && <Alert tone="info" message={PENDING_UPLOAD}>
+          <Button variant="secondary" disabled={draft.busy} onClick={() => void draft.check()}>Comprobar</Button></Alert>}
         {draft.error ? <Alert message={errorMessage(draft.error)} /> : null}
         {draft.uncertain && <><p role="status">Resultado sin confirmar. Comprueba el historial antes de repetir el envío.</p>
           <Button variant="secondary" onClick={onChanged}>Comprobar historial</Button></>}

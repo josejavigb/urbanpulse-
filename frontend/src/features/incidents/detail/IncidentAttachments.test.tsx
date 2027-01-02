@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { saveSession } from '../../../session/storage'
 import { renderApp } from '../../../test/renderApp'
 import { server, startApiServer } from '../../../test/server'
-import { AttachmentMedia } from './IncidentAttachments'
+import { resetUploadKeys } from './attachmentUpload'
+import { AttachmentMedia, IncidentAttachments } from './IncidentAttachments'
 import { incident, installDetail, problem } from './testFixtures'
 
 vi.mock('./IncidentLocation', () => ({ IncidentLocation: () => <div>Ubicación</div> }))
@@ -17,6 +18,7 @@ const revoke = vi.fn()
 const photo = { id: 8, incidentId: 42, uploaderId: 1, contentType: 'image/png', sizeBytes: 4, sha256: 'hash', createdAt: incident.createdAt }
 startApiServer()
 beforeEach(() => {
+  resetUploadKeys()
   create.mockClear(); revoke.mockClear()
   vi.stubGlobal('URL', Object.assign(class extends OriginalURL {}, { createObjectURL: create, revokeObjectURL: revoke }))
   installDetail()
@@ -114,5 +116,149 @@ describe('Adjuntos del detalle', () => {
     expect(await screen.findByText(title)).toBeInTheDocument()
     expect(post).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('DETALLE INTERNO')).not.toBeInTheDocument()
+  })
+})
+
+describe('Adjuntos del detalle: Idempotency-Key (spec frontend/024)', () => {
+  const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+  const PENDING_TITLE = 'Recibido, se está terminando de guardar.'
+  const jpg = () => new NodeFile(['foto'], 'prueba.jpg', { type: 'image/jpeg' }) as unknown as File
+  const added = () => HttpResponse.json(photo, { status: 201 })
+  const accepted = () => HttpResponse.json({ idempotencyKey: 'clave', status: 'PENDING' }, { status: 202 })
+
+  beforeEach(async () => {
+    const nativeForm = await new Response('a=b', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }).formData()
+    vi.stubGlobal('FormData', nativeForm.constructor); vi.stubGlobal('File', NodeFile)
+  })
+
+  /** Responde con cada respuesta en orden (después, 201) y devuelve las claves recibidas, una por POST. */
+  function mockUpload(...replies: (() => Response)[]) {
+    const keys: (string | null)[] = []
+    server.use(http.post('*/api/v1/incidents/42/attachments', ({ request }) => {
+      keys.push(request.headers.get('Idempotency-Key'))
+      return (replies.shift() ?? added)()
+    }))
+    return keys
+  }
+  const choose = async () => userEvent.upload(await screen.findByLabelText('Añadir foto o vídeo'), jpg())
+  const send = () => userEvent.click(screen.getByRole('button', { name: 'Añadir archivo' }))
+  /** El componente solo, sin el botón "Actualizar incidencia" que la página tiene siempre al final. */
+  function mount() {
+    const onChanged = vi.fn()
+    render(<IncidentAttachments incidentId={42} canContribute onChanged={onChanged} />)
+    return onChanged
+  }
+
+  it('criterios 1 y 2: tras una respuesta perdida reintenta con la misma clave y solo dice añadido con el 201', async () => {
+    const keys = mockUpload(() => HttpResponse.error())
+    mount()
+    await choose()
+    await send()
+    expect(await screen.findByText('No hay conexión con el servidor.')).toBeInTheDocument()
+    expect(screen.queryByText('Archivo añadido.')).not.toBeInTheDocument()
+    expect(keys).toHaveLength(1)
+    await send()
+    expect(await screen.findByText('Archivo añadido.')).toBeInTheDocument()
+    expect(keys[0]).toMatch(UUID_V4)
+    expect(keys[1]).toBe(keys[0])
+  })
+  it('criterios 5 y 11: un 202 no dice que se ha añadido y "Comprobar" lo confirma sin reenviar el archivo', async () => {
+    let status = 'PENDING'
+    let lists = 0
+    const checked: string[] = []
+    const keys = mockUpload(accepted)
+    server.use(http.get('*/api/v1/incidents/42/attachments', () => { lists += 1; return HttpResponse.json({ items: [] }) }),
+      http.get('*/api/v1/incidents/42/attachment-uploads/:key', ({ params }) => {
+        checked.push(String(params.key))
+        return HttpResponse.json({ idempotencyKey: params.key, status, ...(status === 'AVAILABLE' ? { attachment: photo } : {}) })
+      }))
+    mount()
+    await choose()
+    await send()
+    expect(await screen.findByText(PENDING_TITLE)).toBeInTheDocument()
+    expect(screen.queryByText('Archivo añadido.')).not.toBeInTheDocument()
+    expect(checked).toEqual([])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }))
+    await waitFor(() => expect(checked).toHaveLength(1))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Comprobar' })).toBeEnabled())
+    expect(screen.getByText(PENDING_TITLE)).toBeInTheDocument()
+    expect(screen.queryByText('Archivo añadido.')).not.toBeInTheDocument()
+
+    status = 'AVAILABLE'
+    const before = lists
+    await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }))
+    expect(await screen.findByText('Archivo añadido.')).toBeInTheDocument()
+    await waitFor(() => expect(lists).toBe(before + 1))
+    expect(screen.queryByText(PENDING_TITLE)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Comprobar' })).not.toBeInTheDocument()
+    expect(checked).toEqual([keys[0], keys[0]])
+    expect(keys).toHaveLength(1)
+  })
+  it('criterio 5: si "Comprobar" dice que ha caducado, pide volver a subirlo', async () => {
+    mockUpload(accepted)
+    server.use(http.get('*/api/v1/incidents/42/attachment-uploads/:key', ({ params }) =>
+      HttpResponse.json({ idempotencyKey: params.key, status: 'EXPIRED' })))
+    mount()
+    await choose()
+    await send()
+    await userEvent.click(await screen.findByRole('button', { name: 'Comprobar' }))
+    expect(await screen.findByText('La subida anterior ha caducado.')).toBeInTheDocument()
+    expect(screen.queryByText(PENDING_TITLE)).not.toBeInTheDocument()
+    expect(screen.queryByText('Archivo añadido.')).not.toBeInTheDocument()
+  })
+  it('criterio 4: con ATTACHMENT_UPLOAD_EXPIRED pide volver a intentarlo y la siguiente subida lleva clave nueva', async () => {
+    const keys = mockUpload(() => problem(409, 'ATTACHMENT_UPLOAD_EXPIRED'))
+    mount()
+    await choose()
+    await send()
+    expect(await screen.findByText('La subida anterior ha caducado.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Actualizar incidencia' })).not.toBeInTheDocument()
+    await send()
+    expect(await screen.findByText('Archivo añadido.')).toBeInTheDocument()
+    expect(keys[1]).toMatch(UUID_V4)
+    expect(keys[1]).not.toBe(keys[0])
+  })
+  it('criterio 6: con el envío anterior en curso no ofrece "Actualizar incidencia"', async () => {
+    mockUpload(() => problem(409, 'IDEMPOTENCY_KEY_IN_PROGRESS'))
+    mount()
+    await choose()
+    await send()
+    expect(await screen.findByText('El envío anterior sigue en curso.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Actualizar incidencia' })).not.toBeInTheDocument()
+  })
+  it('criterio 6: si la incidencia ya no admite archivos, ofrece "Actualizar incidencia"', async () => {
+    mockUpload(() => problem(409, 'INCIDENT_NOT_ACCEPTING_ATTACHMENTS'))
+    const onChanged = mount()
+    await choose()
+    await send()
+    await userEvent.click(await screen.findByRole('button', { name: 'Actualizar incidencia' }))
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+  it('criterio 7: dice que se ha llegado al límite de archivos y no invita a reintentar', async () => {
+    const keys = mockUpload(() => problem(422, 'ATTACHMENT_QUOTA_EXCEEDED'))
+    mount()
+    await choose()
+    await send()
+    expect(await screen.findByText('Has llegado al límite de archivos.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/vuelve a intentarlo/i)
+    expect(keys).toHaveLength(1)
+  })
+  it('criterio 8: después de "Actualizar incidencia", el mismo archivo lleva la misma clave', async () => {
+    const keys = mockUpload(() => HttpResponse.error())
+    renderApp('/incidents/42', 'CITIZEN')
+    await choose()
+    await send()
+    await screen.findByText('No hay conexión con el servidor.')
+
+    const before = screen.getByLabelText('Añadir foto o vídeo')
+    await userEvent.click(screen.getByRole('button', { name: 'Actualizar incidencia' }))
+    await waitFor(() => expect(before).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('Actualizando incidencia…')).not.toBeInTheDocument())
+    await choose()
+    await send()
+    expect(await screen.findByText('Archivo añadido.')).toBeInTheDocument()
+    expect(keys[0]).toMatch(UUID_V4)
+    expect(keys[1]).toBe(keys[0])
   })
 })

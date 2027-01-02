@@ -3,11 +3,13 @@ import { File as NodeFile } from 'node:buffer'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { server, startApiServer } from '../../../test/server'
+import { resetUploadKeys } from './attachmentUpload'
 import { useInterventionDraft } from './useInterventionDraft'
 import { problem } from './testFixtures'
 
 startApiServer()
 beforeEach(async () => {
+  resetUploadKeys()
   // Igual que las pruebas de adjuntos existentes: fetch/MSW requieren streams nativas de Node.
   const nativeForm = await new Response('a=b', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }).formData()
   vi.stubGlobal('FormData', nativeForm.constructor); vi.stubGlobal('File', NodeFile)
@@ -17,9 +19,9 @@ const png = () => new File(['png'], 'visita.png', { type: 'image/png' })
 describe('Borrador de intervención', () => {
   it.each([
     { status: 503, code: 'ATTACHMENT_STORAGE_UNAVAILABLE', uncertain: false },
-    { status: 503, code: 'INTERNAL_ERROR', uncertain: true },
-    { status: 500, code: 'ATTACHMENT_STORAGE_UNAVAILABLE', uncertain: true },
-  ])('regression: distingue el rechazo confirmado del almacén de un resultado desconocido ($status/$code)', async ({ status, code, uncertain }) => {
+    { status: 503, code: 'INTERNAL_ERROR', uncertain: false },
+    { status: 500, code: 'ATTACHMENT_STORAGE_UNAVAILABLE', uncertain: false },
+  ])('regression: la evidencia con clave nunca queda como resultado sin confirmar ($status/$code)', async ({ status, code, uncertain }) => {
     const comment = vi.fn(() => HttpResponse.json({ id: 8 }, { status: 201 }))
     const upload = vi.fn(() => problem(status, code))
     server.use(http.post('*/api/v1/incidents/42/comments', comment), http.post('*/api/v1/incidents/42/attachments', upload))
@@ -172,5 +174,96 @@ describe('Borrador de intervención', () => {
     act(() => result.current.changeText('Segunda visita'))
     expect(result.current.text).toBe('Segunda visita')
     expect(result.current.commentSaved).toBe(false)
+  })
+})
+
+describe('Borrador de intervención: evidencia con Idempotency-Key (spec frontend/024)', () => {
+  const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+  const added = () => HttpResponse.json({ id: 9 }, { status: 201 })
+  const accepted = () => HttpResponse.json({ idempotencyKey: 'clave', status: 'PENDING' }, { status: 202 })
+
+  /** Las subidas responden en orden (después, 201); las consultas, con el estado que diga state.status. */
+  function mockApi(...replies: (() => Response)[]) {
+    const seen = { keys: [] as (string | null)[], commentKeys: [] as (string | null)[], checked: [] as string[], status: 'PENDING' }
+    server.use(http.post('*/api/v1/incidents/42/comments', ({ request }) => {
+      seen.commentKeys.push(request.headers.get('Idempotency-Key'))
+      return HttpResponse.json({ id: 8 }, { status: 201 })
+    }), http.post('*/api/v1/incidents/42/attachments', ({ request }) => {
+      seen.keys.push(request.headers.get('Idempotency-Key'))
+      return (replies.shift() ?? added)()
+    }), http.get('*/api/v1/incidents/42/attachment-uploads/:key', ({ params }) => {
+      seen.checked.push(String(params.key))
+      return HttpResponse.json({ idempotencyKey: params.key, status: seen.status, ...(seen.status === 'AVAILABLE' ? { attachment: { id: 9 } } : {}) })
+    }))
+    return seen
+  }
+  function draft(changed = vi.fn()) {
+    const hook = renderHook(() => useInterventionDraft(42, 3, true, changed))
+    return { ...hook, changed }
+  }
+
+  it.each([
+    ['respuesta perdida', () => HttpResponse.error()],
+    ['500', () => problem(500, 'INTERNAL_ERROR')],
+    ['envío en curso', () => problem(409, 'IDEMPOTENCY_KEY_IN_PROGRESS')],
+  ] as const)('criterios 2 y 9: %s en la evidencia no es un resultado incierto y se reintenta con la misma clave', async (_case, reply) => {
+    const seen = mockApi(reply)
+    const { result } = draft()
+    act(() => { result.current.changeText('Visita'); result.current.changeFile(png()) })
+    await act(async () => { await result.current.save() })
+    expect(result.current.error).toBeTruthy()
+    expect(result.current.uncertain).toBe(false)
+    expect(result.current.file?.name).toBe('visita.png')
+    expect(result.current.message).not.toMatch(/guardada/)
+    expect(seen.keys).toHaveLength(1)
+    await act(async () => { await result.current.save() })
+    expect(result.current.hasDraft).toBe(false)
+    expect(seen.keys[0]).toMatch(UUID_V4)
+    expect(seen.keys[1]).toBe(seen.keys[0])
+    expect(seen.commentKeys).toEqual([null])
+  })
+  it('criterios 5 y 9: un 202 deja la evidencia pendiente y check() la confirma sin reenviar nada', async () => {
+    const seen = mockApi(accepted)
+    const { result, changed } = draft()
+    act(() => { result.current.changeText('Visita'); result.current.changeFile(png()) })
+    await act(async () => { await result.current.save() })
+    expect(result.current.pending).toBe(true)
+    expect(result.current.uncertain).toBe(false)
+    expect(result.current.file?.name).toBe('visita.png')
+    expect(result.current.message ?? '').not.toMatch(/Intervención guardada|Archivo añadido/)
+    expect(seen.checked).toEqual([])
+
+    await act(async () => { await result.current.check() })
+    expect(result.current.pending).toBe(true)
+
+    seen.status = 'AVAILABLE'
+    changed.mockClear()
+    await act(async () => { await result.current.check() })
+    expect(result.current.pending).toBe(false)
+    expect(result.current.file).toBeUndefined()
+    expect(result.current.hasDraft).toBe(false)
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(seen.checked).toEqual([seen.keys[0], seen.keys[0]])
+    expect(seen.keys).toHaveLength(1)
+    expect(seen.commentKeys).toHaveLength(1)
+  })
+  it.each([
+    { status: 'FAILED', code: 'ATTACHMENT_UPLOAD_FAILED', sameKey: true },
+    { status: 'EXPIRED', code: 'ATTACHMENT_UPLOAD_EXPIRED', sameKey: false },
+  ])('criterio 5: check() con $status pide volver a intentarlo (misma clave: $sameKey)', async ({ status, code, sameKey }) => {
+    const seen = mockApi(accepted)
+    const { result } = draft()
+    act(() => result.current.changeFile(png()))
+    await act(async () => { await result.current.save() })
+    seen.status = status
+    await act(async () => { await result.current.check() })
+    expect(result.current.pending).toBe(false)
+    expect(result.current.error).toMatchObject({ code })
+    expect(result.current.uncertain).toBe(false)
+    expect(result.current.file?.name).toBe('visita.png')
+    await act(async () => { await result.current.save() })
+    expect(seen.keys[1]).toMatch(UUID_V4)
+    expect(seen.keys[1] === seen.keys[0]).toBe(sameKey)
+    expect(result.current.hasDraft).toBe(false)
   })
 })
