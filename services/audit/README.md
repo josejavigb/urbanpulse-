@@ -55,6 +55,8 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 
 **`state-durations` puede ir hasta 60 s por detrás:** su resultado se guarda en memoria durante ese tiempo, porque calcularlo es caro ([ADR-0032](../../docs/architecture/adrs/0032-guardar-en-cache-el-tiempo-en-cada-estado.md)). Los demás se calculan en cada petición. Para apagar la caché, `SPRING_CACHE_TYPE=none`.
 
+**Las uniones y separaciones** salen en la historia de las dos incidencias (spec [`lifecycle/030`](../../docs/specs/lifecycle/030-uniones-y-separaciones-en-auditoria/spec.md)). `relatedIncidentUuid` es la absorbida en una unión y la nueva en una separación. El periodo que corta una unión no cuenta en `state-durations`. En las anteriores a ese dato, el otro UUID está solo en el detalle.
+
 Los indicadores piden `from` y `to`, en días de Madrid y con un máximo de 366. El contrato completo está en [`docs/openapi.json`](docs/openapi.json) y, con el servicio en marcha, en http://127.0.0.1:8082/swagger-ui.html.
 
 ## Reconstruir las tablas resumen
@@ -66,6 +68,7 @@ docker compose --profile app run --rm audit-service --spring.profiles.active=reb
 ```
 
 - **Cuándo:** una vez al desplegar la versión que añade estas tablas, para contar los eventos que ya había. Después, solo si cambia cómo se calculan o se detecta un error. Nunca se lanza sola.
+- **También** si la aplicación empezó a enviar `relatedIncidentUuid` antes de actualizar el servicio: la migración rellena el dato, pero no los periodos. Por eso se despliega primero el servicio.
 - **Qué pasa mientras tanto:** los eventos nuevos esperan y las consultas ven los datos de antes. Con 550.000 eventos tarda unos segundos ([medición](../../docs/specs/lifecycle/024-consultas-de-auditoria/medicion.md)).
 - **Al terminar:** `state-durations` puede dar la cifra anterior hasta 60 s más, por su caché.
 - **Si falla:** todo queda como estaba y termina con un código distinto de 0. Se puede repetir las veces que haga falta.

@@ -34,6 +34,7 @@ El servicio ya guarda cada acción ([spec 022](../022-envio-a-auditoria/spec.md)
   - La prueba con el servicio caído ([#382](https://github.com/josejavigb/urbanpulse-/issues/382)) y las mediciones con k6.
   - Copiar los datos anteriores de `audit_logs`, o retirarla: con `URBANPULSE_AUDIT_MODE=local` es el único sitio donde queda la auditoría.
   - Los periodos de las incidencias unidas o separadas, y el UUID de la otra incidencia: llegarán cuando se publiquen esos eventos. Hasta entonces, si llega uno, se guarda y cuenta como acción.
+    > **Nota (2027-01-01):** ya están, en la spec [`lifecycle/030`](../030-uniones-y-separaciones-en-auditoria/spec.md).
   - El `postgres_exporter` sobre `audit-db`, que va con las mediciones de k6.
 
 ## Decisiones de diseño

@@ -16,8 +16,8 @@ import java.util.UUID;
  * Sobre común de los eventos que el monolito entrega al servicio (ADR-0023), con los mismos campos que su
  * {@code shared.delivery.EventEnvelope}.
  * <p>
- * {@code data} es un mapa y no un record a propósito: lo que no tiene columna propia (como los dos UUID de unir y
- * separar, DD-003) no se pierde, porque se guarda en {@code payload}.
+ * {@code data} es un mapa y no un record a propósito: lo que no tiene columna propia no se pierde,
+ * porque se guarda en {@code payload}.
  */
 public record AuditEventEnvelope(
         @NotNull UUID eventId,
@@ -29,6 +29,7 @@ public record AuditEventEnvelope(
         Map<String, Object> data) { // nunca nulo: {} si no trae nada
 
     static final String SNAKE = "[A-Z][A-Z0-9_]*";
+    private static final String UUID_TEXT = "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
 
     public AuditEventEnvelope {
         data = data == null ? Map.of() : data;
@@ -68,6 +69,14 @@ public record AuditEventEnvelope(
     public boolean isResourceIdValid() {
         Object value = data.get("resourceId");
         return value == null || value instanceof Integer || value instanceof Long;
+    }
+
+    // Con UUID.fromString no basta: acepta "1-1-1-1-1", y PostgreSQL no
+    @JsonIgnore
+    @AssertTrue(message = "relatedIncidentUuid debe ser un UUID")
+    public boolean isRelatedIncidentUuidValid() {
+        Object value = data.get("relatedIncidentUuid");
+        return value == null || value instanceof String text && text.matches(UUID_TEXT);
     }
 
     // Ausente o nulo vale; si tiene valor, debe ser texto de hasta max caracteres.

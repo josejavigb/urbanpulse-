@@ -62,12 +62,16 @@ class AuditEventQueryWebTest {
         UUID first = UUID.fromString("11111111-1111-1111-1111-111111111111");
         UUID second = UUID.fromString("22222222-2222-2222-2222-222222222222");
         UUID incident = UUID.fromString("33333333-3333-3333-3333-333333333333");
+        UUID third = UUID.fromString("44444444-4444-4444-4444-444444444444");
+        UUID related = UUID.fromString("55555555-5555-5555-5555-555555555555");
         when(service.find(any())).thenReturn(new CursorPage<>(List.of(
                 new AuditEventResponse(first, "INCIDENT_VALIDATED", Instant.parse("2026-12-01T10:00:00.123456Z"),
-                        incident, "INCIDENT", null, new AuditEventResponse.Actor(7L, "OPERATOR", "Ana"),
+                        incident, null, "INCIDENT", null, new AuditEventResponse.Actor(7L, "OPERATOR", "Ana"),
                         "REPORTED", "VALIDATED", new AuditEventResponse.Detail("texto", false)),
                 new AuditEventResponse(second, "USER_CREATED", Instant.parse("2026-12-01T09:00:00Z"),
-                        null, "USER", 9L, null, null, null, null)), "siguiente"));
+                        null, null, "USER", 9L, null, null, null, null),
+                new AuditEventResponse(third, "INCIDENT_MERGED", Instant.parse("2026-12-01T08:00:00Z"),
+                        incident, related, "INCIDENT", null, null, null, null, null)), "siguiente"));
 
         mockMvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + TestTokens.token("AUDITOR")))
                 .andExpect(status().isOk())
@@ -75,12 +79,19 @@ class AuditEventQueryWebTest {
                         {"items":[
                           {"eventId":"11111111-1111-1111-1111-111111111111","type":"INCIDENT_VALIDATED",
                            "occurredAt":"2026-12-01T10:00:00.123456Z",
-                           "incidentUuid":"33333333-3333-3333-3333-333333333333","resourceType":"INCIDENT",
-                           "resourceId":null,"actor":{"id":7,"role":"OPERATOR","name":"Ana"},
+                           "incidentUuid":"33333333-3333-3333-3333-333333333333","relatedIncidentUuid":null,
+                           "resourceType":"INCIDENT","resourceId":null,"actor":{"id":7,"role":"OPERATOR","name":"Ana"},
                            "fromStatus":"REPORTED","toStatus":"VALIDATED","detail":{"text":"texto","deleted":false}},
                           {"eventId":"22222222-2222-2222-2222-222222222222","type":"USER_CREATED",
-                           "occurredAt":"2026-12-01T09:00:00Z","incidentUuid":null,"resourceType":"USER",
-                           "resourceId":9,"actor":null,"fromStatus":null,"toStatus":null,"detail":null}
+                           "occurredAt":"2026-12-01T09:00:00Z","incidentUuid":null,"relatedIncidentUuid":null,
+                           "resourceType":"USER","resourceId":9,"actor":null,"fromStatus":null,"toStatus":null,
+                           "detail":null},
+                          {"eventId":"44444444-4444-4444-4444-444444444444","type":"INCIDENT_MERGED",
+                           "occurredAt":"2026-12-01T08:00:00Z",
+                           "incidentUuid":"33333333-3333-3333-3333-333333333333",
+                           "relatedIncidentUuid":"55555555-5555-5555-5555-555555555555",
+                           "resourceType":"INCIDENT","resourceId":null,"actor":null,"fromStatus":null,
+                           "toStatus":null,"detail":null}
                         ],"nextPageToken":"siguiente"}""", JsonCompareMode.STRICT));
     }
 

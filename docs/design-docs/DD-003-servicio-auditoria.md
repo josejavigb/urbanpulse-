@@ -243,6 +243,8 @@ flowchart LR
 
 > **Nota (2026-12-28):** `lifecycle` publica también `INCIDENT_RETURNED`, cuando el técnico devuelve una incidencia (spec [`lifecycle/027`](../specs/lifecycle/027-rechazar-devolver-y-cerrar/spec.md)).
 
+> **Nota (2027-01-01):** al unir y al separar, el otro UUID va en un solo campo, `data.relatedIncidentUuid`, en lugar de `absorbedUuid` y `newUuid`. El tipo del evento dice cuál es. El motivo no se envía, porque hoy no se guarda (spec [`lifecycle/030`](../specs/lifecycle/030-uniones-y-separaciones-en-auditoria/spec.md)).
+
 **Lo que consulta el panel** (solo auditor y administrador, paginado por cursor y con errores ProblemDetail, como el resto de la API, ADR-0008). Las rutas llevan el prefijo `/audit` que pone el proxy (DD-001, 6.4); dentro del servicio son `/api/v1/...`:
 
 | Ruta | Para qué |
@@ -289,6 +291,7 @@ Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma pr
 - Solo cuentan los periodos que ya han terminado dentro del intervalo. Una incidencia que sigue en un estado todavía no tiene duración, y si se contara, la cifra cambiaría en cada consulta.
 - Las fechas se guardan en UTC. El día de los contadores se calcula en hora de Madrid al actualizarlos, así que los cambios de hora no descuadran nada.
 - Unir y separar (DD-004): el registro guarda los dos UUID de cada evento, así que la historia se encuentra buscando por cualquiera de ellos. Al unir, el periodo abierto de la incidencia absorbida termina en ese momento, marcado como terminado por unión: no cuenta como resuelta ni cerrada y no entra en la mediana ni en el p90, porque no es un tiempo real de trámite y, como las uniones suelen ser rápidas, acortaría la mediana sin que el trámite haya ido más rápido. Al separar, la incidencia nueva empieza un periodo en `REPORTED` en ese momento, porque desde ahí empieza su propio trámite. Unir y separar cuentan como acciones en la actividad por día y por persona.
+  - *(1 de enero de 2027)* Implementado en la spec [`lifecycle/030`](../specs/lifecycle/030-uniones-y-separaciones-en-auditoria/spec.md). La columna `related_incident_uuid` se calcula desde `payload`, y el periodo que corta una unión lleva la marca `ended_by_merge`. Las uniones y separaciones anteriores se quedan con el UUID en el texto: solo se encuentran por `incidentUuid`.
 
 **Propiedad de los datos:** solo el servicio de auditoría lee y escribe su base de datos, con su propio Flyway, como dice el DD-001.
 

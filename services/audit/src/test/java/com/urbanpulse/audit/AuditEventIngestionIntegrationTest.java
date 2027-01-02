@@ -219,6 +219,33 @@ class AuditEventIngestionIntegrationTest {
         assertThat(row(eventId).get("detail_hash")).isNull();
     }
 
+    @Test
+    void relatedIncidentIsStoredInItsColumn() throws Exception {
+        UUID eventId = UUID.randomUUID();
+        UUID absorbed = UUID.randomUUID();
+        Map<String, Object> body = envelope(eventId, "INCIDENT_MERGED", Map.of("relatedIncidentUuid", absorbed));
+        body.put("incidentUuid", UUID.randomUUID().toString());
+
+        assertThat(post(body)).isEqualTo(201);
+
+        assertThat(row(eventId).get("related_incident_uuid")).isEqualTo(absorbed);
+    }
+
+    /** Antes, el UUID de la otra incidencia iba en el detalle (spec lifecycle/030, decisión 2). */
+    @Test
+    void mergeInThePreviousFormatIsStoredWithItsDetailAndNoRelatedIncident() throws Exception {
+        UUID eventId = UUID.randomUUID();
+        String detail = "absorbedUuid=" + UUID.randomUUID();
+        Map<String, Object> body = envelope(eventId, "INCIDENT_MERGED", Map.of("detail", detail));
+        body.put("incidentUuid", UUID.randomUUID().toString());
+
+        assertThat(post(body)).isEqualTo(201);
+
+        assertThat(row(eventId).get("related_incident_uuid")).isNull();
+        assertThat(jdbc.sql("select detail from audit_event_texts where event_id = :id").param("id", eventId)
+                .query(String.class).single()).isEqualTo(detail);
+    }
+
     /** Un carácter nulo hace fallar el segundo insert, el del texto: PostgreSQL no lo admite. */
     @Test
     void ifTheTextCannotBeSavedNothingIsSaved() throws Exception {

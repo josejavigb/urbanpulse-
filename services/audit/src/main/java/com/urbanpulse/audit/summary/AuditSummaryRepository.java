@@ -12,6 +12,7 @@ class AuditSummaryRepository {
     // El mismo SQL sirve para lo que trae un evento y para reconstruir: solo cambia el filtro
     private static final String ONE_EVENT = "event_id = :eventId";
     private static final String ONE_INCIDENT = "incident_uuid = :incidentUuid";
+    private static final String ONE_RELATED_INCIDENT = "related_incident_uuid = :incidentUuid";
     private static final String ALL = "true";
 
     // El día es el de Málaga, no el de UTC
@@ -41,8 +42,15 @@ class AuditSummaryRepository {
     private static final String CHANGES_STATUS =
             "incident_uuid is not null and (type = 'INCIDENT_CREATED' or from_status <> to_status)";
 
-    private static final String FIND_INCIDENT_WITH_STATUS_CHANGE =
-            "select incident_uuid from audit_events where event_id = :eventId and " + CHANGES_STATUS;
+    // Unir cierra el periodo de la absorbida y separar abre el de la nueva. Las del formato anterior no dicen cuál es
+    private static final String CHANGES_RELATED_INCIDENT =
+            "related_incident_uuid is not null and type in ('INCIDENT_MERGED', 'INCIDENT_SPLIT')";
+
+    private static final String FIND_INCIDENT_WITH_STATUS_CHANGE = """
+            select incident_uuid from audit_events where event_id = :eventId and %s
+            union all
+            select related_incident_uuid from audit_events where event_id = :eventId and %s
+            """.formatted(CHANGES_STATUS, CHANGES_RELATED_INCIDENT);
 
     // No hay fila de la incidencia que bloquear: se bloquea su UUID hasta el final de la transacción
     private static final String LOCK_INCIDENT =
@@ -51,16 +59,25 @@ class AuditSummaryRepository {
     private static final String DELETE_PERIODS =
             "delete from incident_state_periods where incident_uuid = :incidentUuid";
 
-    // next_from = status deja fuera el periodo sin terminar y el que tiene un hueco (falta un evento por llegar)
+    // next_from = status deja fuera el periodo sin terminar y el que tiene un hueco (falta un evento por llegar).
+    // La unión no abre ningún periodo: su estado es nulo
     private static final String ADD_PERIODS = """
-            insert into incident_state_periods (event_id, incident_uuid, status, entered_at, left_at)
-            select event_id, incident_uuid, status, occurred_at, next_at
-            from (select event_id, incident_uuid, occurred_at, coalesce(to_status, 'REPORTED') as status,
-                         lead(occurred_at) over w as next_at, lead(from_status) over w as next_from
-                  from audit_events
-                  where %s and %s
-                  window w as (partition by incident_uuid order by occurred_at, event_id)) changes
-            where next_from = status
+            insert into incident_state_periods (event_id, incident_uuid, status, entered_at, left_at, ended_by_merge)
+            select event_id, incident_uuid, status, occurred_at, next_at, next_is_merge
+            from (select event_id, incident_uuid, occurred_at, status,
+                         lead(occurred_at) over w as next_at, lead(from_status) over w as next_from,
+                         lead(is_merge) over w as next_is_merge
+                  from (select event_id, incident_uuid, occurred_at, from_status,
+                               coalesce(to_status, 'REPORTED') as status, false as is_merge
+                        from audit_events
+                        where %s and %s
+                        union all
+                        select event_id, related_incident_uuid, occurred_at, null,
+                               case when type = 'INCIDENT_SPLIT' then 'REPORTED' end, type = 'INCIDENT_MERGED'
+                        from audit_events
+                        where %s and %s) changes
+                  window w as (partition by incident_uuid order by occurred_at, event_id)) ordered_changes
+            where status is not null and (next_from = status or next_is_merge)
             """;
 
     // Deja pasar las consultas, pero hace esperar a los eventos nuevos y a otra reconstrucción
@@ -97,7 +114,8 @@ class AuditSummaryRepository {
     }
 
     void addPeriods(UUID incidentUuid) {
-        jdbc.sql(ADD_PERIODS.formatted(CHANGES_STATUS, ONE_INCIDENT))
+        jdbc.sql(ADD_PERIODS.formatted(CHANGES_STATUS, ONE_INCIDENT,
+                        CHANGES_RELATED_INCIDENT, ONE_RELATED_INCIDENT))
                 .param("incidentUuid", incidentUuid)
                 .update();
     }
@@ -116,6 +134,6 @@ class AuditSummaryRepository {
     void addAll() {
         jdbc.sql(ADD_ACTIVITY.formatted(ALL)).update();
         jdbc.sql(ADD_STAFF_ACTIVITY.formatted(ALL)).update();
-        jdbc.sql(ADD_PERIODS.formatted(CHANGES_STATUS, ALL)).update();
+        jdbc.sql(ADD_PERIODS.formatted(CHANGES_STATUS, ALL, CHANGES_RELATED_INCIDENT, ALL)).update();
     }
 }

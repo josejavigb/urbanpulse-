@@ -12,7 +12,7 @@ const UUID = '3f6c2b9e-8a41-4d0e-9c57-1f2a6b7d8e90'
 
 const event = (id: number, fields: Partial<AuditEvent> = {}): AuditEvent => ({
   eventId: `00000000-0000-0000-0000-00000000000${id}`, occurredAt: '2026-12-01T10:00:00Z', type: 'CATEGORY_CREATED',
-  resourceType: 'CATEGORY', resourceId: 3, incidentUuid: null, actor: null, fromStatus: null, toStatus: null, detail: null,
+  resourceType: 'CATEGORY', resourceId: 3, incidentUuid: null, relatedIncidentUuid: null, actor: null, fromStatus: null, toStatus: null, detail: null,
   ...fields,
 })
 const ANA = { id: 7, name: 'Ana Ruiz', role: 'OPERATOR' }

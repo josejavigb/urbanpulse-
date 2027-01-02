@@ -65,6 +65,12 @@ class AuditStatsIntegrationTest {
                 new AuditEventEnvelope.Actor(1L, "OPERATOR", "Ana"), data));
     }
 
+    private void ingestRelated(String type, Instant at, UUID related) {
+        ingestion.ingest(new AuditEventEnvelope(UUID.randomUUID(), type, 1, at, UUID.randomUUID(),
+                new AuditEventEnvelope.Actor(1L, "OPERATOR", "Ana"),
+                Map.of("relatedIncidentUuid", related.toString())));
+    }
+
     private void action(String type, String local) {
         ingest(type, madrid(local), null, null, null);
     }
@@ -232,6 +238,48 @@ class AuditStatsIntegrationTest {
 
         assertThat(items("state-durations", "2036-04-01", "2036-04-30", null))
                 .containsExactly(duration("REPORTED", 2, 2, 1));
+    }
+
+    @Test
+    void thePeriodCutByAMergeDoesNotCountButTheOnesBeforeDo() throws Exception {
+        Instant start = madrid("2041-04-01T00:00:00");
+        for (int hours : new int[] {10, 20}) {
+            UUID incident = UUID.randomUUID();
+            ingest("INCIDENT_VALIDATED", start, incident, "REPORTED", "VALIDATED");
+            ingest("INCIDENT_ASSIGNED", start.plus(hours, ChronoUnit.HOURS), incident, "VALIDATED", "ASSIGNED");
+        }
+        UUID absorbed = UUID.randomUUID();
+        ingest("INCIDENT_CREATED", start, absorbed, null, null);
+        ingest("INCIDENT_VALIDATED", start.plus(2, ChronoUnit.HOURS), absorbed, "REPORTED", "VALIDATED");
+        ingestRelated("INCIDENT_MERGED", start.plus(3, ChronoUnit.HOURS), absorbed);
+
+        List<Map<String, Object>> items = items("state-durations", "2041-04-01", "2041-04-30", null);
+
+        assertThat(items).extracting(item -> item.get("status")).containsExactly("REPORTED", "VALIDATED");
+        assertDuration(items.get(0), 2, 2, 1);
+        assertDuration(items.get(1), 15, 19, 2);
+    }
+
+    @Test
+    void theIncidentThatComesFromASplitCountsFromTheSplit() throws Exception {
+        Instant split = madrid("2042-04-01T00:00:00");
+        UUID separated = UUID.randomUUID();
+        ingestRelated("INCIDENT_SPLIT", split, separated);
+        ingest("INCIDENT_VALIDATED", split.plus(3, ChronoUnit.HOURS), separated, "REPORTED", "VALIDATED");
+
+        assertThat(items("state-durations", "2042-04-01", "2042-04-30", null))
+                .containsExactly(duration("REPORTED", 3, 3, 1));
+    }
+
+    @Test
+    void mergingAndSplittingCountAsOneActionEach() throws Exception {
+        ingestRelated("INCIDENT_MERGED", madrid("2043-04-01T10:00:00"), UUID.randomUUID());
+        ingestRelated("INCIDENT_SPLIT", madrid("2043-04-01T11:00:00"), UUID.randomUUID());
+
+        assertThat(items("activity", "2043-04-01", "2043-04-30", null)).containsExactly(
+                activity("2043-04-01", "INCIDENT_MERGED", 1), activity("2043-04-01", "INCIDENT_SPLIT", 1));
+        assertThat(items("staff-activity", "2043-04-01", "2043-04-30", null)).singleElement()
+                .satisfies(person -> assertThat(person).containsEntry("actorId", 1).containsEntry("count", 2));
     }
 
     @Test
