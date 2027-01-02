@@ -25,6 +25,15 @@
 .up-inbox__duplicate-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .up-inbox__duplicate-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .up-inbox__duplicate-list a { min-height: var(--up-tap); display: inline-flex; align-items: center; color: var(--up-primary); }
+/* Unir (spec frontend/023): ocupa toda la fila del candidato */
+.up-inbox__merge { flex-basis: 100%; display: grid; gap: 12px; min-width: 0; border-top: 1px solid var(--up-border); padding-top: 12px; }
+.up-inbox__merge fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
+.up-inbox__merge legend { margin-bottom: 4px; font-weight: 600; }
+.up-inbox__merge-option { flex-wrap: wrap; gap: 4px 10px; }
+.up-inbox__merge-option > span:first-of-type { flex: 1 1 12ch; min-width: 0; overflow-wrap: anywhere; }
+/* El aviso de la unión. Sin nada, no deja hueco y sigue en el árbol de accesibilidad */
+.up-inbox__merged:empty { margin-bottom: -16px; }
+.up-inbox__merged a { display: flex; align-items: center; min-height: var(--up-tap); }
 .up-inbox__incident-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
 .up-inbox__incident-heading h2 { flex: 1 1 12ch; min-width: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .up-inbox__meta { margin-top: 8px; color: var(--up-muted); font-size: 14px; }
