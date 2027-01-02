@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { server, startApiServer } from '../../../test/server'
+import { resetUploadKeys } from './attachmentUpload'
 import { IncidentIntervention as Intervention } from './IncidentIntervention'
 import type { ComponentProps } from 'react'
 import { useAvailableActions } from '../../lifecycle/useAvailableActions'
@@ -12,6 +13,7 @@ import type { Incident } from './detailApi'
 
 startApiServer()
 beforeEach(async () => {
+  resetUploadKeys()
   const form = await new Response('a=b', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }).formData()
   vi.stubGlobal('FormData', form.constructor); vi.stubGlobal('File', NodeFile)
   respondActions(['RESOLVE'])
@@ -289,5 +291,54 @@ describe('Ficha de intervención', () => {
     expect(screen.queryByText('Incidencia resuelta.')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Comentario de intervención')).toHaveValue('Nueva visita')
     expect(screen.getByRole('button', { name: 'Guardar intervención' })).toBeDisabled()
+  })
+})
+
+describe('Ficha de intervención: evidencia con Idempotency-Key (spec frontend/024)', () => {
+  const UNCERTAIN = 'Resultado sin confirmar. Comprueba el historial antes de repetir el envío.'
+  const PENDING_TITLE = 'Recibido, se está terminando de guardar.'
+  async function fill() {
+    await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
+    await userEvent.type(screen.getByLabelText('Comentario de intervención'), 'Visita')
+    await userEvent.upload(screen.getByLabelText('Evidencia de intervención'), new NodeFile(['png'], 'visita.png', { type: 'image/png' }) as unknown as File)
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar intervención' }))
+  }
+
+  it('criterios 5 y 9: un 202 avisa de que está pendiente y "Comprobar" confirma el archivo', async () => {
+    const comment = vi.fn(() => HttpResponse.json({ id: 8 }, { status: 201 }))
+    const upload = vi.fn(() => HttpResponse.json({ idempotencyKey: 'clave', status: 'PENDING' }, { status: 202 }))
+    const check = vi.fn(() => HttpResponse.json({ idempotencyKey: 'clave', status: 'AVAILABLE', attachment: { id: 9 } }))
+    server.use(http.post('*/api/v1/incidents/42/comments', comment), http.post('*/api/v1/incidents/42/attachments', upload),
+      http.get('*/api/v1/incidents/42/attachment-uploads/:key', check))
+    mount()
+    await fill()
+    expect(await screen.findByText(PENDING_TITLE)).toBeInTheDocument()
+    expect(screen.queryByText('Archivo añadido.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Intervención guardada/)).not.toBeInTheDocument()
+    expect(screen.queryByText(UNCERTAIN)).not.toBeInTheDocument()
+    expect(check).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }))
+    expect(await screen.findByText('Archivo añadido.')).toBeInTheDocument()
+    expect(screen.queryByText(PENDING_TITLE)).not.toBeInTheDocument()
+    expect(comment).toHaveBeenCalledTimes(1)
+    expect(upload).toHaveBeenCalledTimes(1)
+    expect(check).toHaveBeenCalledTimes(1)
+  })
+  it('criterios 2 y 9: una respuesta perdida en la evidencia no enseña el aviso del comentario y reintenta con la misma clave', async () => {
+    const keys: (string | null)[] = []
+    server.use(http.post('*/api/v1/incidents/42/comments', () => HttpResponse.json({ id: 8 }, { status: 201 })),
+      http.post('*/api/v1/incidents/42/attachments', ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'))
+        return keys.length === 1 ? HttpResponse.error() : HttpResponse.json({ id: 9 }, { status: 201 })
+      }))
+    mount()
+    await fill()
+    expect(await screen.findByText('No hay conexión con el servidor.')).toBeInTheDocument()
+    expect(screen.queryByText(UNCERTAIN)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar evidencia' }))
+    await screen.findByText('Intervención guardada. El trabajo sigue en curso.')
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
   })
 })
