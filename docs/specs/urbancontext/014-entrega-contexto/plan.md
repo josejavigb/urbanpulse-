@@ -100,6 +100,11 @@ y Javier pullrequestreview-6564041465 de #402.
 
 ## 6. Operación, contrato y entrega final
 
+- Comandos Windows en comandos-validacion-integrada-windows.md y overlay opt-in
+  services/external-data/compose.integrated-validation.yml, verificado por
+  compose.test.mjs: todos los contenedores/puertos/volúmenes separados de Exp2.
+  No cambia configuración de entrega ni contratos de otros bloques.
+
 - Compose/.env solo variables consumidas por P5; README/runbook, OpenAPI externo
   y snapshot monolito si cambia API, C4/workspace.dsl, architecture.md y deudas.
   Sin claves/URLs temporales/coordenadas en logs o etiquetas. Reutilizar

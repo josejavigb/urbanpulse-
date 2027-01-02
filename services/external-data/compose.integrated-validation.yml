@@ -1,0 +1,52 @@
+# Solo validación funcional, proyecto urbanpulse-p5-final; nunca durante Exp2.
+# No modifica el Compose de entrega ni la referencia de rendimiento.
+services:
+  postgres:
+    container_name: urbanpulse-p5-final-postgres
+    environment:
+      POSTGRES_DB: urbanpulse
+    ports: !reset []
+  backend:
+    container_name: urbanpulse-p5-final-backend
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/urbanpulse
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_APPLICATION_JSON: ""
+      URBANPULSE_CONTEXT_MODE: remote
+      URBANPULSE_AUDIT_MODE: remote
+    volumes: !override
+      - urbanpulse_attachments:/data/attachments
+    ports: !override
+      - "127.0.0.1:18080:8080"
+  frontend:
+    container_name: urbanpulse-p5-final-frontend
+    ports: !override
+      - "127.0.0.1:18173:5173"
+  object-store:
+    container_name: urbanpulse-p5-final-object-store
+  audit-db:
+    container_name: urbanpulse-p5-final-audit-db
+  audit-service:
+    container_name: urbanpulse-p5-final-audit-service
+    ports: !override
+      - "127.0.0.1:18082:8080"
+  external-data-db:
+    container_name: urbanpulse-p5-final-external-data-db
+  external-data-service:
+    container_name: urbanpulse-p5-final-external-data-service
+  mailpit:
+    container_name: urbanpulse-p5-final-mailpit
+    ports: !override
+      - "127.0.0.1:18025:8025"
+  prometheus:
+    container_name: urbanpulse-p5-final-prometheus
+    ports: !override
+      - "127.0.0.1:19090:9090"
+  grafana:
+    container_name: urbanpulse-p5-final-grafana
+    ports: !override
+      - "127.0.0.1:13000:3000"
+  postgres-exporter:
+    container_name: urbanpulse-p5-final-postgres-exporter
+    environment:
+      DATA_SOURCE_URI: postgres:5432/urbanpulse?sslmode=disable

@@ -167,15 +167,18 @@ El contexto urbano usa los catálogos del Ayuntamiento de Málaga: barrios, dist
 
 ### Entrega a los servicios
 
-El monolito entrega eventos a otros servicios por HTTP desde el registro de eventos (ADR-0023, ADR-0025, spec `shared/004`). La auditoría se envía en modo `remote` (spec `lifecycle/022`). A datos externos todavía no se envía nada. Sin URL o sin clave de un destino, la aplicación arranca igual.
+El monolito entrega eventos a otros servicios por HTTP desde el registro de eventos (ADR-0023, ADR-0025, spec `shared/004`). La auditoría se envía en modo `remote` (spec `lifecycle/022`). En contexto remoto, `ContextResolutionRequested` consume `deliverAndRead` y persiste la foto antes de completar la publicación (spec `urbancontext/014`). Sin URL o clave interna no se acredita la entrega remota: verificar la configuración y las publicaciones pendientes, sin completarlas manualmente.
 
 En Docker Compose, el modo es `remote` y la URL de la auditoría es `http://audit-service:8080/internal/v1/audit-events`.
+También queda remoto el contexto, con destino `http://external-data-service:8080/internal/v1/context-resolutions`.
+Para validación funcional aislada después de Exp2, ver los [comandos Windows de P5](specs/urbancontext/014-entrega-contexto/comandos-validacion-integrada-windows.md).
 
 | Variable | Por defecto | Uso |
 |---|---|---|
 | `URBANPULSE_AUDIT_MODE` | `local` (en Docker Compose, `remote`) | `local`: la auditoría solo se guarda en `audit_logs`. `remote`: además se envía al servicio |
 | `URBANPULSE_DELIVERY_AUDIT_URL` | (vacía) | URL del receptor del servicio de auditoría (`/internal/v1/...`) |
 | `AUDIT_SERVICE_KEY` | (vacía) | Clave de servicio de la auditoría, en la cabecera `X-Service-Key`. **Secreto** |
+| `URBANPULSE_CONTEXT_MODE` | `local` (en Docker Compose, `remote`) | Entrega remota del contexto; la entrega final debe usar realmente el microservicio |
 | `URBANPULSE_DELIVERY_EXTERNAL_DATA_URL` | (vacía) | URL del receptor del servicio de datos externos |
 | `EXTERNAL_DATA_SERVICE_KEY` | (vacía) | Clave de servicio de datos externos. **Secreto** |
 | `URBANPULSE_DELIVERY_CONNECT_TIMEOUT` y `URBANPULSE_DELIVERY_READ_TIMEOUT` | `2s` y `5s` | Tiempo para conectar y para recibir la respuesta en cada intento |
