@@ -41,6 +41,7 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0032](0032-guardar-en-cache-el-tiempo-en-cada-estado.md) | Caché en la memoria del servicio de auditoría para el tiempo en cada estado, con Caffeine y 60 s. Es la excepción que prevé el 0027, con su medición | accepted (2026-12-29) | P3 (auditoría) |
 | [0033](0033-guardar-en-cache-los-indicadores-del-panel.md) | Caché en memoria, con Caffeine y Spring Cache, para los indicadores del panel sin límite de departamento: 30 s y 100 resultados. Deriva del DD-006 y aplica la condición de 0027 (solo con una medición) | accepted (2026-12-29) | P4 (search) |
 | [0034](0034-compartir-geo-por-proceso.md) | Copias puras equivalentes por proceso; amplía 0006 sin reescribirlo | accepted (2026-12-30) | P5 |
+| [0035](0035-filtrar-por-departamento-en-lotes.md) | La bandeja filtra por departamento preguntando a `lifecycle` por cada lote de ids, como con el distrito. **Amplía 0019** | proposed (2027-01-01) | P4, P3 |
 
 0016 está aceptado e integrado. 0017 aceptado por Fernando y Nacho el 30/12/2026 en #402.
 

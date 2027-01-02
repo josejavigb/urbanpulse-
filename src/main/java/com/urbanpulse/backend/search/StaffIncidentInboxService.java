@@ -91,8 +91,7 @@ public class StaffIncidentInboxService {
         IncidentSearchCursor cursor = pageToken == null || pageToken.isBlank() ? null : decodeCursor(pageToken, order);
 
         Set<Long> scopeDepartments = scopeDepartments(filters.departmentId());
-        Set<Long> assignedIncidentIds = scopeDepartments == null ? null : assignedTo(scopeDepartments);
-        if (assignedIncidentIds != null && assignedIncidentIds.isEmpty()) {
+        if (scopeDepartments != null && !assignmentService.hasAssigned(scopeDepartments)) {
             return new CursorPage<>(List.of(), null);
         }
 
@@ -102,7 +101,7 @@ public class StaffIncidentInboxService {
         for (int batch = 0; batch < MAX_BATCHES && more && matched.size() < pageSize; batch++) {
             IncidentSearchCandidatePage candidates = incidentService.searchForStaff(
                     incidentCriteria, order.incidentOrder(), position, pageSize);
-            Set<Long> accepted = acceptedIds(candidates.items(), assignedIncidentIds, filters.districtId());
+            Set<Long> accepted = acceptedIds(candidates.items(), scopeDepartments, filters.districtId());
             more = candidates.hasMore();
             List<IncidentSearchCandidate> items = candidates.items();
             for (int index = 0; index < items.size(); index++) {
@@ -149,22 +148,16 @@ public class StaffIncidentInboxService {
         return Set.of(departmentId);
     }
 
-    /** Lo asignado ahora a esos departamentos, según lifecycle (ADR-0019). */
-    private Set<Long> assignedTo(Set<Long> departments) {
-        Set<Long> ids = new HashSet<>();
-        for (Long department : departments) {
-            ids.addAll(assignmentService.incidentIdsAssignedTo(department));
+    /**
+     * Los ids de un lote que pasan los filtros de departamento y distrito, que no aplica incidents. Cada módulo recibe
+     * solo los ids del lote (ADR-0015 y ADR-0035).
+     */
+    private Set<Long> acceptedIds(List<IncidentSearchCandidate> items, Set<Long> departments, String districtId) {
+        List<Long> ids = items.stream().map(IncidentSearchCandidate::id).toList();
+        if (departments != null) {
+            Set<Long> assigned = assignmentService.assignedAmong(ids, departments);
+            ids = ids.stream().filter(assigned::contains).toList();
         }
-        return ids;
-    }
-
-    /** Los ids de un lote que pasan los filtros de departamento y distrito, que no aplica incidents. */
-    private Set<Long> acceptedIds(List<IncidentSearchCandidate> items, Set<Long> assignedIncidentIds,
-                                  String districtId) {
-        List<Long> ids = items.stream()
-                .map(IncidentSearchCandidate::id)
-                .filter(id -> assignedIncidentIds == null || assignedIncidentIds.contains(id))
-                .toList();
         if (districtId == null || ids.isEmpty()) {
             return new HashSet<>(ids);
         }

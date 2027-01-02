@@ -80,7 +80,7 @@ flowchart LR
     lifecycle --> identity
     search["search (P4)"] --> incidents
     search --> identity
-    search -. "solo lo que permite ADR-0019" .-> lifecycle
+    search -. "solo lo que permiten ADR-0019 y ADR-0035" .-> lifecycle
     search -. "solo UrbanContextService (ADR-0015)" .-> urbancontext
     urbancontext["urbancontext (P5)"] -. "solo sus eventos" .-> incidents
     urbancontext --> identity

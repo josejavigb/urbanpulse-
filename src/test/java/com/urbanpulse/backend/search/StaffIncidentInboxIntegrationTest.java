@@ -17,6 +17,8 @@ import com.urbanpulse.backend.urbancontext.UrbanSource;
 import com.urbanpulse.backend.urbancontext.domain.UrbanContextRepository;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -27,6 +29,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
@@ -161,6 +165,120 @@ class StaffIncidentInboxIntegrationTest {
         });
     }
 
+    @ParameterizedTest
+    @EnumSource(StaffInboxOrder.class)
+    @Transactional
+    void search_byDepartment_everyPageInEveryOrder_returnsEachIncidentOnceAndInOrder(StaffInboxOrder order) {
+        // given: spec search/019, criterios 1 a 3. Un día solo de este test, con 24 incidencias: 1 de cada 3 es del 91,
+        // otra del 92 y otra se reasignó del 91 a un departamento ajeno
+        LocalDate day = LocalDate.of(2031, 3, 10);
+        long reporterId = NEXT_REPORTER.getAndIncrement();
+        List<Long> all = new ArrayList<>();
+        List<Long> of91 = new ArrayList<>();
+        List<Long> of92 = new ArrayList<>();
+        List<Assignment> assignments = new ArrayList<>();
+        for (int i = 0; i < 24; i++) {
+            // Las fechas se repiten de dos en dos, para que también cuente el desempate por id
+            Instant createdAt = Instant.parse("2031-03-10T10:00:00Z").plusSeconds(i / 2);
+            long id = insert(reporterId, "incident " + i, IncidentPriority.values()[i % 4], createdAt);
+            all.add(id);
+            if (i % 3 == 0) {
+                of91.add(id);
+                assignments.add(Assignment.start(id, 91L, 1L, createdAt));
+            } else if (i % 3 == 1) {
+                of92.add(id);
+                assignments.add(Assignment.start(id, 92L, 1L, createdAt));
+            } else {
+                Assignment previous = Assignment.start(id, 91L, 1L, createdAt);
+                previous.end(createdAt.plusSeconds(1));
+                assignments.add(previous);
+                assignments.add(Assignment.start(id, 93L, 1L, createdAt.plusSeconds(1)));
+            }
+        }
+        assignmentRepository.saveAllAndFlush(assignments);
+        when(catalogService.departmentExists(91L)).thenReturn(true);
+        when(userDirectory.departmentIdsOf(503L)).thenReturn(Set.of(91L, 92L));
+        when(currentUserService.currentUserId()).thenReturn(503L);
+
+        // when: el orden de referencia es el de la bandeja sin límite de departamento
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+        List<Long> everything = walk(day, order, null, 24);
+        List<Long> operator = walk(day, order, 91L, 2);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.ADMIN));
+        List<Long> admin = walk(day, order, 91L, 2);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        List<Long> technician = walk(day, order, null, 2);
+        List<Long> technicianOf91 = walk(day, order, 91L, 2);
+
+        // then
+        assertThat(everything).containsExactlyInAnyOrderElementsOf(all);
+        List<Long> expected91 = everything.stream().filter(of91::contains).toList();
+        assertThat(operator).isEqualTo(expected91);
+        assertThat(admin).isEqualTo(expected91);
+        assertThat(technicianOf91).isEqualTo(expected91);
+        assertThat(technician).isEqualTo(everything.stream()
+                .filter(id -> of91.contains(id) || of92.contains(id)).toList());
+    }
+
+    /** Los ids de todas las páginas de ese día, siguiendo nextPageToken. */
+    private List<Long> walk(LocalDate day, StaffInboxOrder order, Long departmentId, int pageSize) {
+        var filters = new StaffIncidentInboxFilters(
+                Set.of(IncidentStatus.REPORTED), null, day, day, null, null, departmentId);
+        List<Long> ids = new ArrayList<>();
+        String token = null;
+        do {
+            var page = service.search(filters, order, pageSize, token);
+            page.items().forEach(item -> ids.add(item.id()));
+            token = page.nextPageToken();
+        } while (token != null);
+        return ids;
+    }
+
+    @Test
+    @Transactional
+    void search_departmentWithOnlyEndedAssignments_getsAnEmptyPageAndNoMorePages() {
+        // given: spec search/019, criterio 5. Con páginas de 1 quedan más incidencias por leer
+        long reporterId = NEXT_REPORTER.getAndIncrement();
+        long incident = insert(reporterId, "first", IncidentPriority.URGENT);
+        insert(reporterId, "second", IncidentPriority.URGENT);
+        Assignment ended = Assignment.start(incident, 94L, 1L, CREATED_AT);
+        ended.end(CREATED_AT.plusSeconds(1));
+        assignmentRepository.saveAndFlush(ended);
+        when(catalogService.departmentExists(94L)).thenReturn(true);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+
+        // when
+        var page = service.search(new StaffIncidentInboxFilters(
+                Set.of(IncidentStatus.REPORTED), null, null, null, null, null, 94L), 1, null);
+
+        // then
+        assertThat(page.items()).isEmpty();
+        assertThat(page.nextPageToken()).isNull();
+    }
+
+    @Test
+    @Transactional
+    void search_byDepartmentAndDistrict_returnsOnlyWhatMatchesBoth() {
+        // given: spec search/019, criterio 4
+        long reporterId = NEXT_REPORTER.getAndIncrement();
+        long both = insert(reporterId, "both", IncidentPriority.LOW);
+        long onlyDepartment = insert(reporterId, "only department", IncidentPriority.HIGH);
+        long onlyDistrict = insert(reporterId, "only district", IncidentPriority.HIGH);
+        assignmentRepository.saveAllAndFlush(List.of(
+                Assignment.start(both, 95L, 1L, CREATED_AT), Assignment.start(onlyDepartment, 95L, 1L, CREATED_AT)));
+        saveContextWithDistrict(both, "district-8");
+        saveContextWithDistrict(onlyDistrict, "district-8");
+        when(catalogService.departmentExists(95L)).thenReturn(true);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+
+        // when
+        var page = service.search(new StaffIncidentInboxFilters(
+                Set.of(IncidentStatus.REPORTED), null, null, null, null, "district-8", 95L), 20, null);
+
+        // then
+        assertThat(page.items()).extracting(StaffIncidentSummary::id).containsExactly(both);
+    }
+
     private void insertReport(long reportId, long incidentId) {
         jdbc.update("""
                 insert into reports (id, incident_id, reporter_id, title, latitude, longitude, location_source, created_at)
@@ -169,6 +287,10 @@ class StaffIncidentInboxIntegrationTest {
     }
 
     private long insert(long reporterId, String title, IncidentPriority priority) {
+        return insert(reporterId, title, priority, CREATED_AT);
+    }
+
+    private long insert(long reporterId, String title, IncidentPriority priority, Instant createdAt) {
         return jdbc.queryForObject("""
                 insert into incidents (reporter_id, title, category_id, latitude, longitude, location_source,
                                        status, priority, created_at, updated_at)
@@ -179,8 +301,8 @@ class StaffIncidentInboxIntegrationTest {
                 title,
                 IncidentStatus.REPORTED.name(),
                 priority.name(),
-                Timestamp.from(CREATED_AT),
-                Timestamp.from(CREATED_AT));
+                Timestamp.from(createdAt),
+                Timestamp.from(createdAt));
     }
 
     private void saveContextWithDistrict(Long incidentId, String districtExternalId) {

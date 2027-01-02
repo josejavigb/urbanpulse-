@@ -32,6 +32,6 @@ Las únicas excepciones, con su motivo, están en `src/test/java/com/urbanpulse/
 | `/priority-suggestions` | una por categoría como mucho | 100 |
 | `/search/map-incidents` | selección acotada con `truncated` (ADR-0016) | `limit` (1–1000) |
 
-Un catálogo cerrado declara su `maxItems` con `@ApiResponse(content = @Content(array = @ArraySchema(maxItems = …)))`: documenta un orden de magnitud, el servidor no lo aplica. Si un catálogo crece por encima, se pagina. Las lecturas internas entre módulos no son rutas REST: la de `AssignmentService.incidentIdsAssignedTo` sigue sin paginar (deuda D-L8, #229) hasta que la medición con k6 diga si hace falta.
+Un catálogo cerrado declara su `maxItems` con `@ApiResponse(content = @Content(array = @ArraySchema(maxItems = …)))`: documenta un orden de magnitud, el servidor no lo aplica. Si un catálogo crece por encima, se pagina. Las lecturas internas entre módulos no son rutas REST: la de `AssignmentService.incidentIdsAssignedTo` no está paginada (deuda D-L8) y solo la usa el panel. La bandeja filtra por departamento en lotes (spec `search/019`).
 
 Cada listado paginado tiene un test que recorre todas las páginas con filas empatadas en el orden y comprueba que no se repite ni se pierde ninguna y que la última trae `nextPageToken` nulo (la tabla está en el plan de la spec `shared/003`).

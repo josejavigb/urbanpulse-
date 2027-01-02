@@ -19,6 +19,7 @@ El kit común de la etapa 3 (spec [`shared/002`](../../docs/specs/shared/002-kit
 | `smoke/` | La prueba de humo del entorno de observabilidad (spec `shared/001`). No usa el kit |
 | `audit-cache/` | Tiempo en cada estado del servicio de auditoría, sin caché y con ella (spec [`lifecycle/025`](../../docs/specs/lifecycle/025-cache-de-indicadores/plan.md#la-medición)). No usa el kit ni Docker Compose: tiene sus propios contenedores |
 | `panel-cache/` | Indicadores del panel, sin caché y con ella (spec [`search/015`](../../docs/specs/search/015-cache-de-indicadores/plan.md#la-medición)). No usa el kit ni Docker Compose: tiene sus propios contenedores |
+| `inbox-department/` | Bandeja por departamento, antes y después de filtrar por lotes (spec [`search/019`](../../docs/specs/search/019-departamento-por-lotes/plan.md#la-medición)). No usa el kit ni Docker Compose: tiene sus propios contenedores |
 | `results/` | Resultados de cada repetición. Ignorada por git: solo se suben las tablas finales, a `docs/informe-calidad/resultados/` |
 
 ## Medir
@@ -100,6 +101,16 @@ bash scripts/performance/panel-cache/run.sh --distinct # solo el operador con fi
 ```
 
 Mide el último commit, no los cambios sin guardar. Conviene no tener nada más en marcha: competiría por la CPU.
+
+## Medir la bandeja por departamento
+
+```bash
+bash scripts/performance/inbox-department/run.sh --quick # unos 3 minutos: solo comprueba que funciona
+bash scripts/performance/inbox-department/run.sh         # la medición, alrededor de 1 h 40 min
+bash scripts/performance/inbox-department/run.sh --clean # borra sus contenedores, red, volumen e imágenes
+```
+
+Compara el último commit con el de `develop` del que sale la rama; otro se elige con `BEFORE=<commit>`. Conserva los datos en su volumen (unos 5 GB), para no volver a cargarlos.
 
 ## Resultados
 
