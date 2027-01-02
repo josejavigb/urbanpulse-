@@ -197,7 +197,8 @@ Son verificaciones futuras, no resultados ejecutados. Tests unitarios, web, Test
   - **Candidatos.** Además de confirmar el de la unión, `search` cierra como `OBSOLETE` los que tenían a la absorbida. Al separar no reevalúa los pares antiguos: busca duplicados de la incidencia nueva como si se acabara de crear, sin proponer la de origen (spec `search/016`, criterio 11).
   - **Separada sin `IncidentCreated`.** La incidencia nueva no publica `IncidentCreated`; el panel, los duplicados y el contexto urbano la atienden escuchando `IncidentReportSplit` (specs `search/016` y [`urbancontext/014`](../specs/urbancontext/014-entrega-contexto/spec.md)).
   - **Avisos.** Los destinatarios de un aviso se leen al crearlo, no al producirse el cambio, y quien tiene dos reportes en la misma incidencia recibe un aviso con el enlace al de menor id (spec [`lifecycle/029`](../specs/lifecycle/029-avisar-a-todos-los-reportantes/spec.md)). Al ciudadano no se le avisa de que su reporte se ha unido a otro.
-  - **Pantallas.** La de ver y separar reportes está en develop (spec [`frontend/023`](../specs/frontend/023-unir-y-separar-reportes/spec.md), entrega 1). La de unir (#390, PR #451) todavía no: hasta que entre, unir solo se puede hacer por la API.
+  - **Pantallas.** Las dos están en develop (spec [`frontend/023`](../specs/frontend/023-unir-y-separar-reportes/spec.md), #390): ver y separar reportes desde el detalle (entrega 1) y unir desde los posibles duplicados de la bandeja (entrega 2, PR #451). Límite conocido: «Unir» solo se ofrece en los candidatos pendientes o en el que se acaba de confirmar, así que un candidato ya confirmado no se puede unir desde la web después de recargar (deuda D-F8 de [`frontend`](../specs/frontend/deuda-tecnica.md)).
+
 ## Checklist de aprobación
 
 - [x] Problema y alcance delimitados.
